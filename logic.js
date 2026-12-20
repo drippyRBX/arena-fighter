@@ -2,19 +2,19 @@
 "use strict";
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const FIGHTERS=[
-{id:"sungod",name:"Sun God",title:"Joyful Emperor",cost:0,quest:null,speed:7.2,weight:1.05,power:1.15,skin:"#f2b98a",hair:"#f7f3df",top:"#ffffff",pants:"#efe6cf",accent:"#d99a1f",hairStyle:"wild",hat:true,ult:"Giant Sky Fist",desc:"Rubber brawler. Huge fist ult."},
-{id:"foxsage",name:"Fox Sage",title:"Nine-Tail Sage",cost:500,quest:null,speed:7.8,weight:.95,power:1.05,skin:"#f0b184",hair:"#ffd23f",top:"#ff7a1a",pants:"#26324d",accent:"#22c7ff",hairStyle:"spiky",headband:true,ult:"Fox Barrage",desc:"Fast chakra dashes."},
-{id:"swordsman",name:"Swordsman",title:"Three-Blade Hunter",cost:800,quest:null,speed:6.9,weight:1.08,power:1.2,skin:"#dfa06f",hair:"#2fbf71",top:"#173f35",pants:"#20242c",accent:"#c0f7ff",hairStyle:"short",sword:true,ult:"Ashura Slash",desc:"Heavy sword knockback."},
-{id:"flamecook",name:"Flame Cook",title:"Blue Flame Chef",cost:1200,quest:null,speed:7.5,weight:.98,power:1.12,skin:"#f4c49a",hair:"#ffe08a",top:"#182238",pants:"#101827",accent:"#35b6ff",hairStyle:"swoop",ult:"Ifrit Hell Kick",desc:"Aerial flame kicks."},
-{id:"death",name:"Death",title:"Silent Reaper",cost:0,quest:{wins:10,ults:5,label:"Win 10 battles + use 5 ultimates"},speed:7.0,weight:1.12,power:1.35,skin:"#d8d2c4",hair:"#11131c",top:"#171923",pants:"#0d0f16",accent:"#9d6bff",hairStyle:"hood",scythe:true,ult:"Final Judgment",desc:"Quest-line OP reaper."},
-{id:"krampus",name:"Krampus",title:"Sack of Doom",cost:0,quest:{wins:15,damage:3000,label:"Win 15 battles + deal 3000% damage"},speed:6.5,weight:1.25,power:1.45,skin:"#8a5a44",hair:"#2b1712",top:"#5b171d",pants:"#241016",accent:"#ffcf3f",hairStyle:"horns",ult:"Sack of Doom Slam",desc:"Quest-line heavy demon."}];
+{id:"sungod",spriteRow:0,name:"Sun God",title:"Joyful Emperor",cost:0,quest:null,speed:7.2,weight:1.05,power:1.15,skin:"#f2b98a",hair:"#f7f3df",top:"#ffffff",pants:"#efe6cf",accent:"#d99a1f",hairStyle:"wild",hat:true,ult:"Giant Sky Fist",desc:"Rubber brawler. Huge fist ult."},
+{id:"foxsage",spriteRow:1,name:"Fox Sage",title:"Nine-Tail Sage",cost:500,quest:null,speed:7.8,weight:.95,power:1.05,skin:"#f0b184",hair:"#ffd23f",top:"#ff7a1a",pants:"#26324d",accent:"#22c7ff",hairStyle:"spiky",headband:true,ult:"Fox Barrage",desc:"Fast chakra dashes."},
+{id:"swordsman",spriteRow:2,name:"Swordsman",title:"Three-Blade Hunter",cost:800,quest:null,speed:6.9,weight:1.08,power:1.2,skin:"#dfa06f",hair:"#2fbf71",top:"#173f35",pants:"#20242c",accent:"#c0f7ff",hairStyle:"short",sword:true,ult:"Ashura Slash",desc:"Heavy sword knockback."},
+{id:"flamecook",spriteRow:3,name:"Flame Cook",title:"Blue Flame Chef",cost:1200,quest:null,speed:7.5,weight:.98,power:1.12,skin:"#f4c49a",hair:"#ffe08a",top:"#182238",pants:"#101827",accent:"#35b6ff",hairStyle:"swoop",ult:"Ifrit Hell Kick",desc:"Aerial flame kicks."},
+{id:"death",spriteRow:-1,artPending:true,name:"Death",title:"Silent Reaper",cost:0,quest:{wins:10,ults:5,label:"Win 10 battles + use 5 ultimates"},speed:7.0,weight:1.12,power:1.35,skin:"#d8d2c4",hair:"#11131c",top:"#171923",pants:"#0d0f16",accent:"#9d6bff",hairStyle:"hood",scythe:true,ult:"Final Judgment",desc:"Quest-line OP reaper."},
+{id:"krampus",spriteRow:-1,artPending:true,name:"Krampus",title:"Sack of Doom",cost:0,quest:{wins:15,damage:3000,label:"Win 15 battles + deal 3000% damage"},speed:6.5,weight:1.25,power:1.45,skin:"#8a5a44",hair:"#2b1712",top:"#5b171d",pants:"#241016",accent:"#ffcf3f",hairStyle:"horns",ult:"Sack of Doom Slam",desc:"Quest-line heavy demon."}];
 const MAPS=[
-{id:"sky",name:"Sky Islands",sky:["#79c7ff","#dff6ff"],far:"#8fd0a8",ground:"#5b8f5a",trim:"#ffd166"},
-{id:"volcano",name:"Volcanic Doom",sky:["#2b102e","#8f2d2d"],far:"#4a2028",ground:"#33262b",trim:"#ff7a1a"},
-{id:"shrine",name:"Cherry Shrine",sky:["#ffd6e8","#fff3d6"],far:"#f2a7c3",ground:"#7a5a43",trim:"#ff5f9e"},
-{id:"frost",name:"Frozen Aurora",sky:["#10284f","#63e6c6"],far:"#bfefff",ground:"#dcefff",trim:"#62d8ff"},
-{id:"desert",name:"Desert Colosseum",sky:["#ffb35c","#fff0bd"],far:"#d99a55",ground:"#c98d4e",trim:"#fff1a8"},
-{id:"neon",name:"Neon Rooftop",sky:["#111636","#5b2b82"],far:"#26315f",ground:"#20263d",trim:"#00e5ff"}];
+{id:"sky",img:"assets/maps/sky-islands.webp",name:"Sky Islands",sky:["#79c7ff","#dff6ff"],far:"#8fd0a8",ground:"#5b8f5a",trim:"#ffd166"},
+{id:"volcano",img:"assets/maps/volcanic-doom.webp",name:"Volcanic Doom",sky:["#2b102e","#8f2d2d"],far:"#4a2028",ground:"#33262b",trim:"#ff7a1a"},
+{id:"shrine",img:"assets/maps/cherry-shrine.webp",name:"Cherry Shrine",sky:["#ffd6e8","#fff3d6"],far:"#f2a7c3",ground:"#7a5a43",trim:"#ff5f9e"},
+{id:"frost",img:"assets/maps/frozen-aurora.webp",name:"Frozen Aurora",sky:["#10284f","#63e6c6"],far:"#bfefff",ground:"#dcefff",trim:"#62d8ff"},
+{id:"desert",img:"assets/maps/desert-colosseum.webp",name:"Desert Colosseum",sky:["#ffb35c","#fff0bd"],far:"#d99a55",ground:"#c98d4e",trim:"#fff1a8"},
+{id:"neon",img:"assets/maps/neon-rooftop.webp",name:"Neon Rooftop",sky:["#111636","#5b2b82"],far:"#26315f",ground:"#20263d",trim:"#00e5ff"}];
 const SHOP=[
 {id:"spawn-portal",kind:"spawn",name:"Portal Drop",cost:150,desc:"Spawn through a spinning doom portal."},
 {id:"spawn-lightning",kind:"spawn",name:"Lightning Strike",cost:300,desc:"Crash in with lightning."},
@@ -25,6 +25,8 @@ const SHOP=[
 const DIFF={easy:{react:.35,aggro:.35,dmg:.7,speed:.82,label:"Easy"},medium:{react:.6,aggro:.6,dmg:.95,speed:.95,label:"Medium"},hard:{react:.85,aggro:.85,dmg:1.1,speed:1.05,label:"Hard"},nightmare:{react:1,aggro:1,dmg:1.3,speed:1.15,label:"Nightmare"}};
 /* Style 1 tall anime, cleaned up: ~7.5 heads, simple shapes, little detail noise. */
 const MODEL={height:224,headR:15,hipY:-104,neckY:-168,headY:-188,shoulder:30,upperArm:42,foreArm:40,thigh:52,shin:52};
+const SPRITE={src:"assets/fighters-style1.webp",cellW:320,cellH:384,frames:["idle","run","jump","punch","kick","ability","hurt","victory"]};
+function spriteFrame(state,t){const map={idle:0,spawn:0,land:0,shield:0,run:1,dodge:1,jump:2,fall:2,attack:3,ability:5,ult:5,hurt:6,victory:7};let f=map[state]??0;if(state==="attack"&&Math.floor((t||0)*2)%2)f=4;return f;}
 const SHOWCASE=[{state:"idle",label:"IDLE",dur:1.4},{state:"run",label:"RUN",dur:1.4},{state:"attack",label:"ATTACK",dur:1.1},{state:"ability",label:"POWER",dur:1.1},{state:"ult",label:"ULTIMATE",dur:1.3},{state:"victory",label:"VICTORY",dur:1.4}];
 function showcaseAt(t){const total=SHOWCASE.reduce((a,x)=>a+x.dur,0);let x=((t%total)+total)%total;for(const step of SHOWCASE){if(x<step.dur)return{...step,phase:x/step.dur};x-=step.dur;}return{...SHOWCASE[0],phase:0};}
 function poseBlend(prev,target,alpha){if(!prev)return{...target};const a=clamp(alpha,0,1),out={};for(const k of Object.keys(target)){let d=target[k]-prev[k];if(k!=="bob"&&k!=="lean")d=Math.atan2(Math.sin(d),Math.cos(d));out[k]=(prev[k]||0)+d*a;}return out;}
@@ -68,5 +70,5 @@ function botInput(bot,foe,diffKey,t){const d=DIFF[diffKey]||DIFF.medium;const dx
  return inp;}
 function sanitizeName(s){return String(s||"").trim().toLowerCase().replace(/[^a-z0-9_]/g,"").slice(0,18);}
 function canModerate(actor,target){if(!actor||!target)return false;if(target.role==="owner")return false;if(actor.role==="owner")return actor.uid!==target.uid;if(actor.role==="admin")return target.role==="player";return false;}
-return{FIGHTERS,MAPS,SHOP,DIFF,MODEL,SHOWCASE,showcaseAt,poseBlend,WORLD,clamp,defaultSave,normalizeSave,fighterById,questDone,canUse,unlockFighter,buyShop,ratingDelta,ratingTier,xpNeed,gainXp,makeFighter,knockback,applyHit,stepFighter,isBlast,loseStock,botInput,sanitizeName,canModerate};
+return{FIGHTERS,MAPS,SPRITE,spriteFrame,SHOP,DIFF,MODEL,SHOWCASE,showcaseAt,poseBlend,WORLD,clamp,defaultSave,normalizeSave,fighterById,questDone,canUse,unlockFighter,buyShop,ratingDelta,ratingTier,xpNeed,gainXp,makeFighter,knockback,applyHit,stepFighter,isBlast,loseStock,botInput,sanitizeName,canModerate};
 });

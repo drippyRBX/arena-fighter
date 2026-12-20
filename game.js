@@ -43,7 +43,7 @@ function smoothPose(p,t){
  const dt=Math.min(.05,(now-prev.at)/1000),pose=AODL.poseBlend(prev.pose,target,1-Math.exp(-dt*16));
  poseCache.set(p,{pose,at:now});return pose;
 }
-function drawRig(c,p,x,y,scale,t){
+function drawRigFallback(c,p,x,y,scale,t){
  const f=AODL.fighterById(p.id||p),face=p.face||1,pose=smoothPose(p,t),M=AODL.MODEL;
  c.save();c.translate(x,y-pose.bob*scale);c.scale(face*scale,scale);c.rotate(pose.lean*.2);
  if(p.transform>0){c.save();c.globalAlpha=.28+.14*Math.sin(t*16);c.fillStyle=f.accent;c.beginPath();c.ellipse(0,-112,46,112,0,0,7);c.fill();c.restore();}
@@ -91,13 +91,40 @@ function drawRig(c,p,x,y,scale,t){
  if(p.shielding){c.strokeStyle="#7dd3fc";c.lineWidth=5;c.globalAlpha=.8;c.beginPath();c.arc(4,-112,82,0,7);c.stroke();c.globalAlpha=1;}
  c.restore();
 }
+
+/* ---------- Style 1 generated sprite sheets (Rizz pick #1) ---------- */
+const spriteImg=new Image();let spriteReady=false;spriteImg.onload=()=>spriteReady=true;spriteImg.src=AODL.SPRITE.src;
+const mapImgs={};for(const m of AODL.MAPS){const im=new Image();im.src=m.img;mapImgs[m.id]=im;}
+const frameCache=new WeakMap();
+function drawFighter(c,p,x,y,scale,t){
+ const f=AODL.fighterById(p.id||p);
+ if(!spriteReady||f.spriteRow<0){drawRigFallback(c,p,x,y,scale,t);if(f.artPending){c.save();c.font="900 11px system-ui";c.textAlign="center";c.fillStyle="#ffd166";c.strokeStyle="#0b1020";c.lineWidth=3;const yy=y-238*scale;c.strokeText("HD ART PENDING",x,yy);c.fillText("HD ART PENDING",x,yy);c.restore();}return;}
+ const face=p.face||1,frame=AODL.spriteFrame(p.state,t),now=performance.now();
+ let rec=(p&&typeof p==="object")?frameCache.get(p):null;
+ if(rec&&rec.frame!==frame){rec.prev=rec.frame;rec.at=now;rec.frame=frame;}
+ if(!rec){rec={frame,prev:frame,at:0};if(p&&typeof p==="object")frameCache.set(p,rec);}
+ const fade=Math.min(1,(now-rec.at)/140);
+ const bob=p.state==="idle"?Math.sin(t*2.6)*3:p.state==="run"?Math.abs(Math.sin(t*11))*6:p.state==="victory"?Math.abs(Math.sin(t*6))*8:0;
+ const lean=p.state==="run"?.06:p.state==="hurt"?-.12:p.state==="attack"?.08:0;
+ const squash=p.state==="land"?.94:1;
+ const H=238*scale,W=H*AODL.SPRITE.cellW/AODL.SPRITE.cellH;
+ c.save();c.translate(x,y-bob*scale);c.scale(face,1);c.rotate(lean*face);
+ if(p.transform>0){c.save();c.globalAlpha=.3+.15*Math.sin(t*16);c.fillStyle=f.accent;c.beginPath();c.ellipse(0,-H*.48,W*.42,H*.52,0,0,7);c.fill();c.restore();}
+ const drawFrame=(fr,alpha)=>{c.save();c.globalAlpha=alpha;c.imageSmoothingEnabled=true;c.drawImage(spriteImg,fr*AODL.SPRITE.cellW,f.spriteRow*AODL.SPRITE.cellH,AODL.SPRITE.cellW,AODL.SPRITE.cellH,-W/2,-H*squash,W,H*squash);c.restore();};
+ if(rec.prev!==frame&&fade<1)drawFrame(rec.prev,1-fade);
+ drawFrame(frame,fade<1?fade:1);
+ if(p.shielding){c.strokeStyle="#7dd3fc";c.lineWidth=5;c.globalAlpha=.85;c.beginPath();c.arc(0,-H*.48,W*.48,0,7);c.stroke();}
+ c.restore();
+}
 function drawMap(c,mapId,t){
  const m=AODL.MAPS.find(x=>x.id===mapId)||AODL.MAPS[0];
  const g=c.createLinearGradient(0,0,0,720);g.addColorStop(0,m.sky[0]);g.addColorStop(1,m.sky[1]);c.fillStyle=g;c.fillRect(0,0,1280,720);
+ const bg=mapImgs[m.id];
+ if(bg&&bg.complete&&bg.naturalWidth){const sc=Math.max(1280/bg.naturalWidth,720/bg.naturalHeight),bw=bg.naturalWidth*sc,bh=bg.naturalHeight*sc;c.drawImage(bg,(1280-bw)/2,(720-bh)/2,bw,bh);c.fillStyle="rgba(5,8,20,.18)";c.fillRect(0,0,1280,720);}
  c.fillStyle="rgba(255,255,255,.85)";c.beginPath();c.arc(1120,105,48,0,7);c.fill();
  c.fillStyle=m.far;for(let i=0;i<7;i++){const x=i*205-60,h=150+((i*67)%110);c.beginPath();c.moveTo(x,620);c.lineTo(x+120,620-h);c.lineTo(x+250,620);c.fill();}
  c.fillStyle="rgba(255,255,255,.28)";for(let i=0;i<8;i++){const x=((i*230+t*18)%1450)-80;c.beginPath();c.ellipse(x,90+(i%3)*55,72,22,0,0,7);c.fill();}
- for(const pl of AODL.WORLD.platforms){c.fillStyle=m.ground;roundRect(c,pl.x,pl.y,pl.w,pl.h+16,12);c.fill();c.fillStyle=m.trim;c.fillRect(pl.x,pl.y,pl.w,7);}
+ for(const pl of AODL.WORLD.platforms){c.fillStyle="rgba(0,0,0,.35)";roundRect(c,pl.x+4,pl.y+8,pl.w,pl.h+16,12);c.fill();const pg=c.createLinearGradient(0,pl.y,0,pl.y+42);pg.addColorStop(0,"#3a4666");pg.addColorStop(1,"#141b30");c.fillStyle=pg;roundRect(c,pl.x,pl.y,pl.w,pl.h+16,12);c.fill();c.strokeStyle="rgba(255,255,255,.35)";c.lineWidth=2;c.stroke();c.fillStyle=m.trim;roundRect(c,pl.x,pl.y,pl.w,8,4);c.fill();}
 }
 function roundRect(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();}
 function label(c,text,x,y,size,col){c.font=`900 ${size}px system-ui`;c.textAlign="center";c.lineWidth=5;c.strokeStyle="#0b1020";c.strokeText(text,x,y);c.fillStyle=col||"#fff";c.fillText(text,x,y);}
@@ -182,7 +209,7 @@ function endBattle(won){
  $("resultBody").innerHTML=`<p>+${gems} gems · +${xp} XP${ups?" · LEVEL UP to "+save.level:""}</p><p>${esc(ratingMsg)}</p><p>${esc(unlockMsg)}</p>`;
  showOnly("result");drawResult(won);
 }
-function drawResult(won){const c=$("resultCanvas").getContext("2d");c.clearRect(0,0,520,300);drawMap(c,save.map,menuT);c.save();c.translate(-380,-360);c.scale(1.15,1.15);const p={id:save.fighter,face:1,state:won?"victory":"hurt",onGround:true,transform:save.victoryAnim==="victory-aura"?9:0};drawRig(c,p,560,610,1.15,menuT);c.restore();if(won&&save.victoryAnim==="victory-aura")label(c,"AURA CROWN",260,52,30,"#ffd166");}
+function drawResult(won){const c=$("resultCanvas").getContext("2d");c.clearRect(0,0,520,300);drawMap(c,save.map,menuT);c.save();c.translate(-380,-360);c.scale(1.15,1.15);const p={id:save.fighter,face:1,state:won?"victory":"hurt",onGround:true,transform:save.victoryAnim==="victory-aura"?9:0};drawFighter(c,p,560,610,1.15,menuT);c.restore();if(won&&save.victoryAnim==="victory-aura")label(c,"AURA CROWN",260,52,30,"#ffd166");}
 function drawBattle(){
  drawMap(ctx,save.map,menuT);
  if(!battle)return;
@@ -193,7 +220,7 @@ function drawBattle(){
    if(p.respawn>0)continue;
    ctx.fillStyle="rgba(0,0,0,.28)";ctx.beginPath();ctx.ellipse(p.x,AODL.WORLD.floorY+8,52,12,0,0,7);ctx.fill();
    if(p.spawnT>0)drawSpawnFx(p);
-   drawRig(ctx,p,p.x,p.y,1,menuT);
+   drawFighter(ctx,p,p.x,p.y,1,menuT);
    label(ctx,`${name}  Lv${isP?save.level:"?"}`,p.x,p.y-252,19,isP?"#a7f3d0":"#fecaca");
    label(ctx,isP?save.title:AODL.fighterById(p.id).title,p.x,p.y-228,14,"#ffd166");
  }
@@ -220,9 +247,9 @@ function startShowcase(){
   const c=big.getContext("2d");c.clearRect(0,0,big.width,big.height);
   const g=c.createLinearGradient(0,0,0,big.height);g.addColorStop(0,"#1b2a52");g.addColorStop(1,"#0b1020");c.fillStyle=g;c.fillRect(0,0,big.width,big.height);
   c.fillStyle="rgba(0,0,0,.35)";c.beginPath();c.ellipse(big.width/2,big.height-24,86,13,0,0,7);c.fill();
-  drawRig(c,hero,big.width/2,big.height-18,1.28,t);
+  drawFighter(c,hero,big.width/2,big.height-18,1.28,t);
   if(labelEl)labelEl.textContent=AODL.fighterById(save.fighter).name+" · "+step.label;
-  cards.forEach((card,i)=>{const cc=card.cv.getContext("2d");cc.clearRect(0,0,card.cv.width,card.cv.height);card.p.state=AODL.showcaseAt(t+i*.9).state;card.p.onGround=card.p.state!=="ult";drawRig(cc,card.p,110,232,.98,t+i);});
+  cards.forEach((card,i)=>{const cc=card.cv.getContext("2d");cc.clearRect(0,0,card.cv.width,card.cv.height);card.p.state=AODL.showcaseAt(t+i*.9).state;card.p.onGround=card.p.state!=="ult";drawFighter(cc,card.p,110,232,.98,t+i);});
   showcaseRaf=requestAnimationFrame(tick);
  };
  showcaseRaf=requestAnimationFrame(tick);
@@ -231,20 +258,20 @@ function startShowcase(){
 function showOnly(id){for(const x of["loading","loginScreen","menu","screen","pause","result","profilePop"])$(x).classList.toggle("show",x===id);}
 function syncProfileCard(){$("profileName").textContent=(user?.username||"Guest")+(save.role==="owner"?" · OWNER":save.role==="admin"?" · ADMIN":"");$("profileMeta").textContent=`Lv ${save.level} · ${save.title} · DOOM RATING ${save.rating}`;$("profileGems").textContent=save.gems+" gems";
  if(save.banner)$("bannerBox").style.backgroundImage=`url(${save.banner})`;
- if(save.pfp){$("pfpImg").src=save.pfp;$("pfpImg").style.display="block";$("pfpCanvas").style.display="none";}else{$("pfpImg").style.display="none";$("pfpCanvas").style.display="block";const c=$("pfpCanvas").getContext("2d");c.clearRect(0,0,72,72);drawRig(c,{id:save.fighter,face:1,state:"idle",onGround:true},36,88,.4,menuT);}
+ if(save.pfp){$("pfpImg").src=save.pfp;$("pfpImg").style.display="block";$("pfpCanvas").style.display="none";}else{$("pfpImg").style.display="none";$("pfpCanvas").style.display="block";const c=$("pfpCanvas").getContext("2d");c.clearRect(0,0,72,72);drawFighter(c,{id:save.fighter,face:1,state:"idle",onGround:true},36,88,.4,menuT);}
  const f=AODL.fighterById(save.fighter);$("heroInfo").innerHTML=`<b>${esc(f.name)}</b> · ${esc(f.title)}<div class="small">${esc(f.desc)} Ult: ${esc(f.ult)}</div>`;}
 function goHome(){stopShowcase();mode="menu";battle=null;$("hud").classList.add("hidden");showOnly("menu");syncProfileCard();if(isStaff())showStaff(false);}
 function openScreen(name){stopShowcase();screen=name;showOnly("screen");$("screenTitle").textContent=name.toUpperCase();const b=$("screenBody");
  if(name==="play"){b.innerHTML=`<div class="diffRow">${Object.keys(AODL.DIFF).map(d=>`<button data-diff="${d}" class="${diff===d?"on":""}">${AODL.DIFF[d].label.toUpperCase()} BOT</button>`).join("")}</div><div class="playGrid"><button id="playBot" class="primary">FIGHT BOT</button><button id="playMatch">MATCHMAKE</button><button id="playCreate">CREATE ROOM</button><button id="playJoin">JOIN ROOM</button></div><input id="roomCode" placeholder="Room code (for join)"><div id="playMsg" class="msg"></div><p class="small">Smash rules: raise enemy %, launch them past blast zones, take 3 stocks. Earn gems every battle.</p>`;
   b.querySelectorAll("[data-diff]").forEach(x=>x.onclick=()=>{diff=x.dataset.diff;localStorage.setItem("aod_diff",diff);openScreen("play");});
   $("playBot").onclick=()=>startBattle();$("playMatch").onclick=matchmake;$("playCreate").onclick=createRoom;$("playJoin").onclick=()=>joinRoom($("roomCode").value.trim().toUpperCase());}
- if(name==="fighters"){b.innerHTML=`<div class="showcase"><canvas id="showcaseCanvas" width="420" height="320"></canvas><div id="showcaseLabel" class="showcaseLabel"></div><p class="small">Tall clean rigged models, smooth animation: idle / run / attack / power / ultimate / victory. Gem unlocks + quest-line OP fighters.</p></div><div class="grid">${AODL.FIGHTERS.map(f=>{const un=save.unlocked.includes(f.id);return`<div class="card ${save.fighter===f.id?"selected":""}"><canvas width="220" height="240" data-rig="${f.id}"></canvas><h3>${esc(f.name)}</h3><div class="small">${esc(f.title)}<br>${esc(f.desc)}<br>Ult: ${esc(f.ult)}<br>${f.quest?"Quest: "+esc(f.quest.label):f.cost?f.cost+" gems":"Free"}</div><button data-fighter="${f.id}">${un?(save.fighter===f.id?"SELECTED":"SELECT"):f.quest?"CHECK QUEST":"UNLOCK "+f.cost}</button></div>`;}).join("")}</div>`;
+ if(name==="fighters"){b.innerHTML=`<div class="showcase"><canvas id="showcaseCanvas" width="420" height="320"></canvas><div id="showcaseLabel" class="showcaseLabel"></div><p class="small">Style 1 sprite models, smooth animation: idle / run / attack / power / ultimate / victory. Gem unlocks + quest-line OP fighters.</p></div><div class="grid">${AODL.FIGHTERS.map(f=>{const un=save.unlocked.includes(f.id);return`<div class="card ${save.fighter===f.id?"selected":""}"><canvas width="220" height="240" data-rig="${f.id}"></canvas><h3>${esc(f.name)}</h3><div class="small">${esc(f.title)}<br>${esc(f.desc)}<br>Ult: ${esc(f.ult)}<br>${f.artPending?"HD art pending<br>":""}${f.quest?"Quest: "+esc(f.quest.label):f.cost?f.cost+" gems":"Free"}</div><button data-fighter="${f.id}">${un?(save.fighter===f.id?"SELECTED":"SELECT"):f.quest?"CHECK QUEST":"UNLOCK "+f.cost}</button></div>`;}).join("")}</div>`;
   startShowcase();
   b.querySelectorAll("[data-fighter]").forEach(x=>x.onclick=()=>{const r=AODL.unlockFighter(save,x.dataset.fighter);if(r.ok&&save.unlocked.includes(x.dataset.fighter))save.fighter=x.dataset.fighter;toast(r.msg);persist();openScreen("fighters");});}
- if(name==="maps"){b.innerHTML=`<div class="grid">${AODL.MAPS.map(m=>`<div class="card ${save.map===m.id?"selected":""}"><div class="mapSwatch" style="background:linear-gradient(${m.sky[0]},${m.sky[1]} 60%,${m.ground})"></div><h3>${esc(m.name)}</h3><button data-map="${m.id}">${save.map===m.id?"SELECTED":"SELECT MAP"}</button></div>`).join("")}</div>`;
+ if(name==="maps"){b.innerHTML=`<div class="grid">${AODL.MAPS.map(m=>`<div class="card ${save.map===m.id?"selected":""}"><img class="mapSwatch" src="${m.img}" alt="${esc(m.name)}"><h3>${esc(m.name)}</h3><button data-map="${m.id}">${save.map===m.id?"SELECTED":"SELECT MAP"}</button></div>`).join("")}</div>`;
   b.querySelectorAll("[data-map]").forEach(x=>x.onclick=()=>{save.map=x.dataset.map;persist();openScreen("maps");});}
  if(name==="shop"){b.innerHTML=`<p><b>${save.gems} gems</b> · Buy spawn + victory animations.</p><div class="grid">${AODL.SHOP.map(it=>`<div class="card"><canvas width="220" height="180" data-shoprig="${it.id}"></canvas><h3>${esc(it.name)}</h3><div class="small">${it.kind.toUpperCase()} · ${esc(it.desc)}</div><button data-shop="${it.id}">${save.owned.includes(it.id)?((save.spawnAnim===it.id||save.victoryAnim===it.id)?"EQUIPPED":"EQUIP"):"BUY "+it.cost+" GEMS"}</button></div>`).join("")}</div>`;
-  b.querySelectorAll("[data-shoprig]").forEach(cv=>{const c=cv.getContext("2d");drawRig(c,{id:save.fighter,face:1,state:cv.dataset.shoprig.startsWith("victory")?"victory":"idle",onGround:true},110,174,.72,1);});
+  b.querySelectorAll("[data-shoprig]").forEach(cv=>{const c=cv.getContext("2d");drawFighter(c,{id:save.fighter,face:1,state:cv.dataset.shoprig.startsWith("victory")?"victory":"idle",onGround:true},110,174,.72,1);});
   b.querySelectorAll("[data-shop]").forEach(x=>x.onclick=()=>{const r=AODL.buyShop(save,x.dataset.shop);toast(r.msg);persist();openScreen("shop");});}
  if(name==="social"){b.innerHTML=`<div class="grid"><div class="card"><h3>Global Chat</h3><div id="chatBox" class="chatBox">Loading...</div><input id="chatInput" placeholder="Message"><button id="chatSend">SEND</button></div><div class="card"><h3>Leaderboard</h3><div id="leaderBox" class="small">Loading...</div></div><div class="card"><h3>Your Profile</h3><p>${esc(user?.username||"Guest")}<br>Lv ${save.level} · ${esc(save.title)}<br>DOOM RATING ${save.rating} (${AODL.ratingTier(save.rating)})<br>${save.wins}W / ${save.losses}L · ${save.kills} KOs</p><button id="socialProfile">EDIT PROFILE</button></div></div>`;
   $("chatSend").onclick=sendChat;$("socialProfile").onclick=()=>openScreen("profile");loadChat();loadLeaders();}
@@ -339,7 +366,7 @@ canvas.addEventListener("pointerdown",e=>{if(mode!=="battle"||!battle)return;con
  if(Math.hypot(x-battle.e.x,y-(battle.e.y-90))<110){$("profilePopBody").innerHTML=`<h2>${esc(battle.foeName)}</h2><p>${esc(AODL.fighterById(battle.e.id).name)} · ${esc(AODL.fighterById(battle.e.id).title)}<br>DOOM RATING ${battle.foeRating}</p>`;showOnly("profilePop");}});
 /* staff drag */
 (()=>{const p=$("staffPanel"),h=$("staffHead");let drag=null;h.addEventListener("pointerdown",e=>{drag={x:e.clientX-p.offsetLeft,y:e.clientY-p.offsetTop};h.setPointerCapture(e.pointerId);});h.addEventListener("pointermove",e=>{if(drag){p.style.left=AODL.clamp(e.clientX-drag.x,0,innerWidth-120)+"px";p.style.top=AODL.clamp(e.clientY-drag.y,0,innerHeight-60)+"px";}});h.addEventListener("pointerup",()=>drag=null);})();
-function drawMenu(){drawMap(ctx,save.map,menuT);const p={id:save.fighter,face:1,state:"idle",onGround:true,transform:0};ctx.fillStyle="rgba(0,0,0,.25)";ctx.beginPath();ctx.ellipse(560,618,90,16,0,0,7);ctx.fill();drawRig(ctx,p,560,610,1.32,menuT);}
+function drawMenu(){drawMap(ctx,save.map,menuT);const p={id:save.fighter,face:1,state:"idle",onGround:true,transform:0};ctx.fillStyle="rgba(0,0,0,.25)";ctx.beginPath();ctx.ellipse(560,618,90,16,0,0,7);ctx.fill();drawFighter(ctx,p,560,610,1.32,menuT);}
 function frame(now){requestAnimationFrame(frame);let dt=Math.min(.033,(now-last)/1000);last=now;menuT+=dt;
  const v=view();ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle="#0b1020";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.setTransform(v.s,0,0,v.s,v.ox,v.oy);
  if(mode==="battle"&&!$("pause").classList.contains("show"))stepBattle(dt);
@@ -348,6 +375,6 @@ function frame(now){requestAnimationFrame(frame);let dt=Math.min(.033,(now-last)
  for(const fl of floaters){fl.y-=45*dt;fl.t-=dt;}floaters=floaters.filter(f=>f.t>0);
 }
 /* boot loading */
-(function boot(){applyFlip();syncProfileCard();const c=$("loadModels").getContext("2d");AODL.FIGHTERS.forEach((f,i)=>drawRig(c,{id:f.id,face:1,state:i%2?"victory":"idle",onGround:true},75+i*122,205,.72,1+i));
- let pct=0;const iv=setInterval(()=>{pct=Math.min(100,pct+Math.random()*22);$("loadBar").style.width=pct+"%";$("loadText").textContent=pct<45?"Loading rigged fighters...":pct<80?"Loading stages...":"Loading account...";if(pct>=100){clearInterval(iv);$("loadText").textContent="Ready!";$("tapEnter").classList.remove("hidden");}},260);
+(function boot(){applyFlip();syncProfileCard();const c=$("loadModels").getContext("2d");AODL.FIGHTERS.forEach((f,i)=>drawFighter(c,{id:f.id,face:1,state:i%2?"victory":"idle",onGround:true},75+i*122,205,.72,1+i));
+ let pct=0;const iv=setInterval(()=>{pct=Math.min(100,pct+Math.random()*22);$("loadBar").style.width=pct+"%";$("loadText").textContent=pct<45?"Loading Style 1 fighters...":pct<80?"Loading stages...":"Loading account...";if(pct>=100&&spriteReady){clearInterval(iv);$("loadText").textContent="Ready!";$("tapEnter").classList.remove("hidden");}},260);
  requestAnimationFrame(frame);})();

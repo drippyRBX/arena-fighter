@@ -1,6 +1,6 @@
 # AREAS OF DOOM — Smash Fighter (from scratch)
 
-Static site: `index.html`, `style.css`, `logic.js`, `game.js`. No build step, no image assets — fighters are **rigged vector models** (canvas bones: torso/head/arms/legs/hair/cloth) with procedural animation. Model style = Rizz pick **Style 1 tall anime, cleaned up / less generative**: ~7.5-head proportions (`MODEL` in logic.js), broad shoulders, long legs, few large clean shapes, flat colors, one sash, minimal detail noise. Poses ease between states (`poseBlend`, no snapping). Animated showcase in FIGHTERS section cycles idle/run/attack/power/ultimate/victory for the selected fighter + all cards; loading screen lineup too.
+Static site: `index.html`, `style.css`, `logic.js`, `game.js`. No build step. Fighters use **generated Style 1 sprite sheets** (Rizz pick #1): Sun God, Fox Sage, Swordsman, Flame Cook sliced/chroma-keyed into `assets/fighters-style1.webp` (8 frames: idle/run/jump/punch/kick/ability/hurt/victory), feet-anchored, aspect-preserved, frame crossfade + bob/lean motion. **Death + Krampus HD sheets pending** — flagged "HD ART PENDING" in-game, vector fallback until generated. Maps use quality stage art in `assets/maps/*.webp` with platform stage over art. Animated showcase in FIGHTERS section cycles idle/run/attack/power/ultimate/victory for the selected fighter + all cards; loading screen lineup too.
 
 ## Included
 - Smash platform fighter: % damage, scaling knockback, blast zones, 3 stocks, 4 platforms, double jump/recovery, shield, dodge, combos, projectiles.
@@ -10,7 +10,7 @@ Static site: `index.html`, `style.css`, `logic.js`, `game.js`. No build step, no
 - Accounts login/create (synthetic email `@areasofdoom.game`, Firebase project `anime-pixel-dungeon-b5a49`), guest play, profile banner/pfp upload, custom title, overhead name/level/title, tap opponent for profile.
 - DOOM RATING elo starts 1200, online only, leaderboard.
 - Owner (username `rizz`) draggable panel in menu + battles: grant gems, unlock all, fill ult, give admin, ban/unban. Admin panel limited; admins cannot moderate Owner/admins (logic + rules should enforce).
-- Clean sectioned menu: PLAY separate; FIGHTERS / MAPS / SOCIAL / MORE / SHOP own screens. Model icons (rig canvases), no emojis.
+- Clean sectioned menu: PLAY separate; FIGHTERS / MAPS / SOCIAL / MORE / SHOP own screens. Sprite/model icons, no emojis.
 - Login/create screen, sick loading screen, fight loading VS screen, buyable spawn animations + victory animations in SHOP.
 - Rotate landscape (fullscreen + orientation lock where allowed), flip controls, mobile joystick/buttons + PC WASD/J/K/L/U.
 
@@ -42,7 +42,7 @@ match /doomSmashChat/{id} {
 Tighten Owner claim after Rizz registers: only his uid should keep `role:"owner"`.
 
 ## Test
-`node test/game.test.mjs` — 16 tests pass (unlocks/quests/shop/rating/knockback/shield/double-jump/blast/bot/moderation/XP + tall model proportions/showcase cycle/pose blending).
+`node test/game.test.mjs` — 17 tests pass (unlocks/quests/shop/rating/knockback/shield/double-jump/blast/bot/moderation/XP + showcase/pose blending + Style 1 sprite atlas mapping).
 
 ## Honest limits
 - Not phone/two-device verified in VM (no headless browser). Online sync is polling-based, playable lobby-style, not frame-perfect rollback.
