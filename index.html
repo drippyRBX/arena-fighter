@@ -16,6 +16,7 @@
   <button id="pauseBtn" aria-label="Pause">II</button>
  </div>
  <div id="banner" class="hidden"></div>
+ <div id="combo" class="hidden"></div>
 
  <section id="menu" class="panel">
   <div id="profileCard">
@@ -38,6 +39,22 @@
     <button id="cpuBtn" class="big green"><canvas class="icon" data-icon="swords" width="192" height="192"></canvas>FIGHT CPU</button>
     <button id="createBtn" class="big blue"><canvas class="icon" data-icon="castle" width="192" height="192"></canvas>CREATE ROOM</button>
   </div>
+  <p class="tag">BOT DIFFICULTY</p>
+  <div class="row" id="diffRow">
+    <button class="smallBtn green diffBtn" data-diff="easy">EASY</button>
+    <button class="smallBtn blue diffBtn" data-diff="medium">MEDIUM</button>
+    <button class="smallBtn orange diffBtn" data-diff="hard">HARD</button>
+    <button class="smallBtn red diffBtn" data-diff="nightmare">NIGHTMARE</button>
+  </div>
+  <div id="roomShare" class="hidden">
+    <p class="tag">YOUR ROOM CODE — send it to your friend</p>
+    <div id="roomCodeBig">-----</div>
+    <div class="row">
+      <button id="copyRoomBtn" class="big green">COPY CODE</button>
+      <button id="shareRoomBtn" class="big blue">SHARE</button>
+    </div>
+    <p id="shareStatus"></p>
+  </div>
   <div class="row joinRow">
     <input id="roomInput" maxlength="5" placeholder="ROOM CODE" autocomplete="off">
     <button id="joinBtn" class="big orange"><canvas class="icon" data-icon="target" width="192" height="192"></canvas>JOIN</button>
@@ -47,12 +64,35 @@
     <button id="questsBtn" class="smallBtn blue">QUESTS</button>
     <button id="codesBtn" class="smallBtn orange">CODES</button>
     <button id="boardBtn" class="smallBtn blue">LEADERBOARD</button>
-    <button id="ownerBtn" class="smallBtn red hidden">OWNER</button>
+    <button id="chatBtn" class="smallBtn blue"><canvas class="icon" data-icon="lantern" width="192" height="192"></canvas>CHAT</button>
+    <button id="dmBtn" class="smallBtn orange"><canvas class="icon" data-icon="chest" width="192" height="192"></canvas>DMs</button>
+    <button id="ownerBtn" class="smallBtn red hidden">OWNER MENU</button>
+    <button id="adminBtn" class="smallBtn red hidden">ADMIN MENU</button>
   </div>
   <p id="status">Pick your fighter. No summoning — unlock fighters with gems or quest lines.</p>
-  <p class="controls">Phone: joystick + ATK / ABL / DASH / ULT<br>PC: WASD or arrows · J attack · K ability · L dash · U ultimate</p>
+  <div class="row">
+    <button id="rotateBtn" class="smallBtn blue"><canvas class="icon" data-icon="moon" width="192" height="192"></canvas>ROTATE SCREEN</button>
+    <button id="flipBtn" class="smallBtn orange"><canvas class="icon" data-icon="target" width="192" height="192"></canvas>FLIP CONTROLS: OFF</button>
+    <button id="helpBtn" class="smallBtn blue"><canvas class="icon" data-icon="star" width="192" height="192"></canvas>HELP / TECHS</button>
+  </div>
+  <p class="controls">Phone: joystick + ATK / ABL / DASH / ULT · ROTATE turns your phone sideways for easier controls<br>PC: WASD or arrows · J attack · K ability · L dash · U ultimate</p>
  </section>
 
+ <section id="help" class="panel hidden">
+  <h2>HELP / TECHS</h2>
+  <div class="msgList helpText">
+    <p><b>Controls:</b> Phone joystick + ATK / ABL / DASH / ULT. PC WASD/arrows, J attack, K ability, L dash, U ultimate, S/down block, W/up jump.</p>
+    <p><b>Dash-Cancel:</b> tap DASH during your attack or ability to cancel the animation and dash away (or through them). Great for escaping and mix-ups.</p>
+    <p><b>Air Dash:</b> dash once in mid-air every jump. Change direction in the air to dodge or chase.</p>
+    <p><b>Parry:</b> tap BLOCK right as a hit lands (not holding it). A perfect parry takes zero damage, staggers the attacker, and fills your ULT meter.</p>
+    <p><b>Combos:</b> land hits back-to-back to build your combo counter. Bigger combos, bigger style. Getting hit or waiting too long resets it.</p>
+    <p><b>Wall Bounce:</b> knock your opponent into the arena edge hard and they bounce back for bonus damage — chase them for a combo.</p>
+    <p><b>Ultimate:</b> fill the ULT meter by dealing and taking damage, then press ULT for the cinematic and transformation.</p>
+    <p><b>Bots:</b> Easy / Medium / Hard / Nightmare — Nightmare bots react fast, parry, dash-cancel and hit harder.</p>
+    <p><b>Rooms:</b> CREATE ROOM, then COPY or SHARE the code. Friends enter it under JOIN, or open your shared link.</p>
+  </div>
+  <button id="closeHelpBtn" class="big blue">BACK</button>
+ </section>
  <section id="quests" class="panel hidden">
   <h2>QUESTS</h2><p class="tag">Earn gems. Hard fighters unlock from quest lines.</p>
   <div id="questList"></div>
@@ -64,14 +104,51 @@
   <button id="redeemBtn" class="big green">REDEEM</button>
   <button id="closeCodesBtn" class="big blue">BACK</button><p id="codeStatus"></p>
  </section>
+ <section id="chat" class="panel hidden">
+  <h2>GLOBAL CHAT</h2><p class="tag">Tap a name to DM or block. Staff can delete messages.</p>
+  <div id="chatList" class="msgList"></div>
+  <div class="row"><input id="chatInput" maxlength="240" placeholder="Message (log in to chat)"><button id="chatSendBtn" class="big green">SEND</button></div>
+  <button id="closeChatBtn" class="big blue">BACK</button><p id="chatStatus"></p>
+ </section>
+ <section id="dms" class="panel hidden">
+  <h2>DIRECT MESSAGES</h2><p class="tag">Private. Staff and Owner cannot read your DMs.</p>
+  <div id="dmThreads" class="msgList"></div>
+  <h3 id="dmTitle"></h3>
+  <div id="dmList" class="msgList"></div>
+  <div class="row"><input id="dmInput" maxlength="240" placeholder="Private message"><button id="dmSendBtn" class="big green">SEND</button></div>
+  <div class="row"><button id="dmBlockBtn" class="smallBtn red hidden">BLOCK</button>
+  <button id="closeDmsBtn" class="big blue">BACK</button></div><p id="dmStatus"></p>
+ </section>
  <section id="owner" class="panel hidden">
-  <h2>OWNER PANEL</h2><p class="tag">Create any code with any reward. Codes are stored hashed.</p>
+  <h2 id="staffTitle">OWNER MENU</h2>
+  <div id="codeMaker">
+  <p class="tag">Create any code with any reward. Codes are stored hashed.</p>
   <input id="ownCode" maxlength="32" placeholder="CODE (blank = random)" autocomplete="off">
   <input id="ownGems" type="number" min="0" max="1000000" placeholder="GEMS">
   <label class="mainLabel">CHARACTER UNLOCK <select id="ownUnlock"><option value="">None</option></select></label>
   <input id="ownUses" type="number" min="1" max="100000" placeholder="MAX USES">
   <input id="ownDays" type="number" min="0" max="3650" placeholder="EXPIRES IN DAYS (0 = never)">
   <button id="createCodeBtn" class="big green">CREATE CODE</button>
+  </div>
+  <p class="tag">ALL PLAYERS — grant, ban, mute<span id="promoteHint">, promote admins</span></p>
+  <div id="playerList" class="msgList"></div>
+  <div id="staffActions" class="hidden">
+    <p class="tag" id="staffTarget"></p>
+    <div class="row"><input id="grantGems" type="number" min="0" placeholder="GEMS TO GRANT">
+    <button id="grantGemsBtn" class="smallBtn green">GRANT GEMS</button></div>
+    <div class="row"><select id="grantChar"></select>
+    <button id="grantCharBtn" class="smallBtn green">GRANT CHARACTER</button></div>
+    <div class="row"><select id="banDur"><option value="3600000">Ban 1 hour</option><option value="86400000">Ban 1 day</option><option value="604800000">Ban 7 days</option><option value="0">Ban forever</option></select>
+    <input id="banReason" maxlength="80" placeholder="Reason"></div>
+    <div class="row">
+      <button id="banBtn" class="smallBtn red">BAN</button>
+      <button id="unbanBtn" class="smallBtn blue">UNBAN</button>
+      <button id="muteBtn" class="smallBtn orange">MUTE 1H</button>
+      <button id="unmuteBtn" class="smallBtn blue">UNMUTE</button>
+      <button id="promoteBtn" class="smallBtn green hidden">MAKE ADMIN</button>
+      <button id="demoteBtn" class="smallBtn orange hidden">REMOVE ADMIN</button>
+    </div>
+  </div>
   <button id="closeOwnerBtn" class="big blue">BACK</button><p id="ownerStatus"></p>
  </section>
  <section id="board" class="panel hidden">
@@ -118,8 +195,26 @@
  <section id="pause" class="panel hidden">
   <h2>PAUSED</h2>
   <button id="resumeBtn" class="big green">RESUME</button>
+  <button id="helpPauseBtn" class="smallBtn blue">HELP / TECHS</button>
+  <div class="row">
+    <button id="rotatePauseBtn" class="smallBtn blue"><canvas class="icon" data-icon="moon" width="192" height="192"></canvas>ROTATE SCREEN</button>
+    <button id="flipPauseBtn" class="smallBtn orange"><canvas class="icon" data-icon="target" width="192" height="192"></canvas>FLIP CONTROLS: OFF</button>
+  </div>
   <button id="quitBtn" class="big red">QUIT TO MENU</button>
  </section>
+
+ <div id="rotatePrompt" class="hidden" role="dialog" aria-label="Rotate your phone">
+  <div class="rotateCard">
+    <canvas class="icon rotateIcon" data-icon="arena" width="192" height="192"></canvas>
+    <div class="phoneModel" aria-hidden="true"><div class="phoneScreen"></div></div>
+    <h2>Turn your phone sideways</h2>
+    <p>Landscape gives you a bigger arena and easier controls. Portrait still works if you prefer it.</p>
+    <div class="row">
+      <button id="rotateNowBtn" class="big green">ROTATE NOW</button>
+      <button id="rotateDismissBtn" class="big blue">PLAY ANYWAY</button>
+    </div>
+  </div>
+ </div>
 
  <section id="victory" class="panel hidden">
   <h2 id="victoryTitle">VICTORY</h2>

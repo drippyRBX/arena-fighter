@@ -10,6 +10,31 @@ const MAPS=[
  {id:"neon-rooftop",name:"Neon Rooftop",file:"assets/maps/neon-rooftop.webp",ground:"#23233d",edge:"#ff2fb3"},
 ];
 function mapById(id){return MAPS.find(m=>m.id===id)||MAPS[0];}
+function isLandscape(w,h){return w>h;}
+function shouldSuggestLandscape(w,h,seen){return !seen&&!isLandscape(w,h);}
+function flipLabel(flipped){return "FLIP CONTROLS: "+(flipped?"ON":"OFF");}
+function cleanChatText(t){return String(t||"").replace(/\s+/g," ").trim().slice(0,240);}
+function dmThreadKey(a,b){return [a,b].sort().join("__");}
+function isBanned(p,now){return !!p&&(p.bannedUntil===-1||(p.bannedUntil||0)>(now||Date.now()));}
+function isMuted(p,now){return !!p&&(p.mutedUntil||0)>(now||Date.now());}
+function grantCap(role){return role==="owner"?1000000:role==="admin"?1000:0;}
+/* Staff rules: Owner does everything except ban/mute self; Admins only act on
+   regular players — never Owner, never other admins. Promote/demote: Owner only. */
+const DIFFICULTIES={
+ easy:{name:"Easy",react:.55,aggro:.35,block:.08,abl:.006,ult:false,tech:0,dmgMult:.7,speedMult:.85},
+ medium:{name:"Medium",react:.32,aggro:.6,block:.3,abl:.02,ult:true,tech:.2,dmgMult:1,speedMult:1},
+ hard:{name:"Hard",react:.18,aggro:.85,block:.55,abl:.04,ult:true,tech:.55,dmgMult:1.12,speedMult:1.06},
+ nightmare:{name:"Nightmare",react:.08,aggro:1,block:.8,abl:.07,ult:true,tech:.9,dmgMult:1.28,speedMult:1.14}};
+function difficultyById(id){return DIFFICULTIES[id]||DIFFICULTIES.medium;}
+function roomShareText(code,url){return "Fight me in AREAS OF DOOM! Room code: "+code+(url?" "+url:"");}
+function canModerate(actor,target,action){
+ if(!actor||!target||actor.uid===target.uid)return false;
+ const a=actor.role||"player",t=target.role||"player";
+ if(action==="promote"||action==="demote")return a==="owner";
+ if(a==="owner")return true;
+ if(a==="admin")return t==="player";
+ return false;
+}
 const START_RATING=1200;
 function expectedScore(a,b){return 1/(1+Math.pow(10,(b-a)/400));}
 function ratingDelta(mine,theirs,won,k=32){return Math.round(k*((won?1:0)-expectedScore(mine,theirs)));}
@@ -60,7 +85,7 @@ function sanitizeUsername(u){return String(u||"").trim().toLowerCase().replace(/
 function syntheticEmail(u){return sanitizeUsername(u)+"@areasofdoom.game";}
 function validateCreds(u,pw){const name=sanitizeUsername(u);if(name.length<3)return"Username needs 3+ letters/numbers.";if(String(pw||"").length<6)return"Password needs 6+ characters.";return"";}
 function makeRoomCode(rand=Math.random){const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let s="";for(let i=0;i<5;i++)s+=chars[Math.floor(rand()*chars.length)];return s;}
-function makeFighter(def,x,face){return{def,x,y:GROUND,vx:0,vy:0,face,hp:def.hp,maxHp:def.hp,state:"idle",stateT:0,atkCd:0,ablCd:0,dashCd:0,hurtT:0,dashT:0,blocking:false,onGround:true,animT:Math.random(),meter:0,transformT:0,pose:null,trail:[]};}
+function makeFighter(def,x,face){return{def,x,y:GROUND,vx:0,vy:0,face,hp:def.hp,maxHp:def.hp,state:"idle",stateT:0,atkCd:0,ablCd:0,dashCd:0,hurtT:0,dashT:0,blocking:false,onGround:true,animT:Math.random(),meter:0,transformT:0,pose:null,trail:[],combo:0,comboT:0,parryT:0,wasBlock:false,airDashUsed:false,dmgMult:1,speedMult:1};}
 function attackHitbox(f){const reach=122;return{x:f.face>0?f.x+24:f.x-24-reach,w:reach,y:f.y-198,h:198};}
 function overlaps(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;}
 function fighterBox(f){return{x:f.x-45,y:f.y-218,w:90,h:218};}
@@ -126,20 +151,42 @@ class Sim{
   f.atkCd-=dt;f.ablCd-=dt;f.dashCd-=dt;f.hurtT-=dt;f.animT+=dt;if(f.transformT>0){f.transformT-=dt;if(Math.random()<.35)this.burst(f.x+(Math.random()-.5)*60,f.y-Math.random()*198,f.def.aura,1);}
   if(f.stateT>0){f.stateT-=dt;if(f.stateT<=0)f.state="idle";}
   const busy=f.state==="attack"||f.state==="ability"||f.state==="hurt";
+  // TECH: combo timer decay
+  if(f.comboT>0){f.comboT-=dt;if(f.comboT<=0)f.combo=0;}
+  if(f.parryT>0)f.parryT-=dt;
+  // TECH: parry window opens on a fresh block tap (not holding)
+  if(inp.block&&!f.wasBlock&&f.onGround&&!busy)f.parryT=.18;
+  f.wasBlock=!!inp.block;
+  // TECH: dash-cancel — dash out of attack/ability recovery
+  if(inp.dash&&(f.state==="attack"||f.state==="ability")&&f.dashCd<=0){
+   f.state="dash";f.stateT=.18;f.dashT=.18;f.dashCd=.8;
+   const dir=(inp.x||0)!==0?Math.sign(inp.x):f.face;f.face=dir;f.vx=dir*860;
+   this.burst(f.x,f.y-92,"#7dffd4",10);
+   this.particles.push({x:f.x,y:f.y-270,vx:0,vy:-40,life:.55,text:"DASH-CANCEL!",color:"#7dffd4"});
+  }
   f.blocking=!!inp.block&&f.onGround&&!busy;
   if(!busy&&!f.blocking){
    const mv=clamp(inp.x||0,-1,1);
    if(f.dashT>0){f.dashT-=dt;}
-   else f.vx=mv*f.def.speed*(f.transformT>0?1.18:1);
+   else f.vx=mv*f.def.speed*(f.speedMult||1)*(f.transformT>0?1.18:1);
    if(mv!==0)f.face=mv>0?1:-1; else f.face=o.x>=f.x?1:-1;
    if(inp.jump&&f.onGround){f.vy=-800;f.onGround=false;}
-   if(inp.dash&&f.dashCd<=0){f.dashT=.18;f.dashCd=.8;f.vx=f.face*820;f.state="dash";f.stateT=.18;this.burst(f.x,f.y-92,f.def.color,8);}
+   if(inp.dash&&f.dashCd<=0&&(f.onGround||!f.airDashUsed)){ // TECH: air dash once per jump
+    if(!f.onGround){f.airDashUsed=true;f.vy=Math.min(f.vy,0);}
+    const dir=(inp.x||0)!==0?Math.sign(inp.x):f.face;f.face=dir;
+    f.dashT=.18;f.dashCd=.8;f.vx=dir*860;f.state="dash";f.stateT=.18;this.burst(f.x,f.y-92,f.def.color,8);}
    else if(inp.ult&&f.meter>=100)this.startUlt(i);
    else if(inp.atk&&f.atkCd<=0)this.startAttack(i,false);
    else if(inp.abl&&f.ablCd<=0)this.startAttack(i,true);
   }
-  if(!f.onGround){f.vy+=1950*dt;f.y+=f.vy*dt;if(f.y>=GROUND){f.y=GROUND;f.vy=0;f.onGround=true;this.burst(f.x,GROUND-4,'#d8c9a8',10);}}
-  f.x=clamp(f.x+f.vx*dt,ARENA.l,ARENA.r);
+  if(!f.onGround){f.vy+=1950*dt;f.y+=f.vy*dt;if(f.y>=GROUND){f.y=GROUND;f.vy=0;f.onGround=true;f.airDashUsed=false;this.burst(f.x,GROUND-4,'#d8c9a8',10);}}
+  // TECH: wall bounce — hard knockback into the arena edge bounces back + bonus damage
+  const rawX=f.x+f.vx*dt;
+  if((rawX<ARENA.l||rawX>ARENA.r)&&f.state==="hurt"&&Math.abs(f.vx)>240){
+   f.x=rawX<ARENA.l?ARENA.l:ARENA.r;f.vx=-f.vx*.72;f.hp=Math.max(0,f.hp-3);f.hurtT=.3;
+   this.shake=Math.max(this.shake,7);this.burst(f.x,f.y-140,"#ffd83d",16);
+   this.particles.push({x:f.x,y:f.y-280,vx:0,vy:-50,life:.8,text:"WALL BOUNCE!",color:"#ffd83d"});
+  }else f.x=clamp(rawX,ARENA.l,ARENA.r);
   if(Math.abs(f.x-o.x)<76&&Math.abs(f.y-o.y)<160)f.x=clamp(f.x+(f.x<o.x?-1:1)*90*dt,ARENA.l,ARENA.r);
  }
  startAttack(i,ability){
@@ -149,8 +196,8 @@ class Sim{
   f.vx=f.face*(ability?40:120);
   const delay=ability?180:130;
   setTimeout(()=>{if(this.phase!=="fight"||f.hp<=0||this.frozen)return;
-   if(ability){this.projectiles.push({x:f.x+f.face*72,y:f.y-140,vx:f.face*690,owner:i,dmg:Math.round(f.def.ablDmg*(f.transformT>0?1.3:1)),color:f.def.proj,r:22,life:1.6});this.burst(f.x+f.face*72,f.y-140,f.def.color,14);}
-   else if(overlaps(attackHitbox(f),fighterBox(this.p[1-i])))this.damage(1-i,Math.round(f.def.dmg*(f.transformT>0?1.3:1)),f.face,i);
+   if(ability){this.projectiles.push({x:f.x+f.face*72,y:f.y-140,vx:f.face*690,owner:i,dmg:Math.round(f.def.ablDmg*(f.dmgMult||1)*(f.transformT>0?1.3:1)),color:f.def.proj,r:22,life:1.6});this.burst(f.x+f.face*72,f.y-140,f.def.color,14);}
+   else if(overlaps(attackHitbox(f),fighterBox(this.p[1-i])))this.damage(1-i,Math.round(f.def.dmg*(f.dmgMult||1)*(f.transformT>0?1.3:1)),f.face,i);
   },delay);
  }
  startUlt(i){
@@ -172,11 +219,22 @@ class Sim{
  }
  damage(i,amount,dir,source=-1,isUlt=false){
   const f=this.p[i];if(f.dashT>0&&!isUlt)return;
+  // TECH: parry — fresh block tap as the hit lands: no damage, attacker staggered
+  if(!isUlt&&f.parryT>0&&f.face===-dir){
+   f.parryT=0;f.meter=clamp(f.meter+18,0,100);this.hitStop=.09;this.shake=Math.max(this.shake,6);
+   if(source>=0&&source!==i){const a=this.p[source];a.state="hurt";a.stateT=.55;a.vx=-dir*260;a.combo=0;a.comboT=0;}
+   this.burst(f.x+f.face*50,f.y-150,"#7dffd4",22);
+   this.particles.push({x:f.x,y:f.y-285,vx:0,vy:-55,life:.85,text:"PARRY!",color:"#7dffd4"});
+   return;
+  }
   const blocked=f.blocking&&f.face===-dir;
   const dealt=blocked?Math.ceil(amount*.25):amount;
   f.hp=Math.max(0,f.hp-dealt);f.hurtT=.25;
   f.meter=clamp(f.meter+dealt*1.1,0,100);
-  if(source>=0&&source!==i){this.matchStats[source].dmg+=dealt;this.p[source].meter=clamp(this.p[source].meter+dealt*1.6,0,100);}f.state=blocked?"idle":"hurt";f.stateT=blocked?.1:.28;
+  if(source>=0&&source!==i){this.matchStats[source].dmg+=dealt;this.p[source].meter=clamp(this.p[source].meter+dealt*1.6,0,100);
+   if(!blocked){const a=this.p[source];a.combo=(a.combo||0)+1;a.comboT=2.2; // TECH: combo counter
+    if(a.combo>=2)this.particles.push({x:a.x,y:a.y-300,vx:0,vy:-45,life:.7,text:a.combo+" HITS!",color:"#ffd83d"});}}
+  if(!blocked){f.combo=0;f.comboT=0;}f.state=blocked?"idle":"hurt";f.stateT=blocked?.1:.28;
   f.vx=dir*(blocked?160:300);this.hitStop=.045;
   this.burst(f.x,f.y-140,blocked?"#ffe89a":"#ffffff",blocked?6:14);
   this.particles.push({x:f.x,y:f.y-250,vx:0,vy:-55,life:.7,text:"-"+dealt,color:blocked?"#ffe89a":"#fff"});
@@ -195,26 +253,32 @@ class Sim{
   this.winner=w;this.wins[w]++;this.p[w].state="victory";this.p[1-w].state="hurt";
   this.phase="roundEnd";this.phaseT=2.2;
  }
- snapshot(){return{mapId:this.mapId,p:this.p.map(f=>({x:Math.round(f.x),y:Math.round(f.y),face:f.face,hp:f.hp,state:f.state,stateT:Math.round((f.stateT||0)*100)/100,vx:Math.round(f.vx),onGround:f.onGround,animT:Math.round(f.animT*100)/100,blocking:f.blocking,ultFrame:f.ultFrame??null,ultRot:Math.round((f.ultRot||0)*100)/100,meter:Math.round(f.meter),transformT:Math.round(f.transformT*10)/10})),pr:this.projectiles.map(p=>({x:Math.round(p.x),y:Math.round(p.y),color:p.color,r:p.r})),timer:Math.ceil(this.timer),round:this.round,wins:this.wins,phase:this.phase,winner:this.winner,ultWho:this.ultWho,phaseT:Math.round(this.phaseT*100)/100,t:Date.now()};}
+ snapshot(){return{mapId:this.mapId,p:this.p.map(f=>({x:Math.round(f.x),y:Math.round(f.y),face:f.face,hp:f.hp,state:f.state,stateT:Math.round((f.stateT||0)*100)/100,vx:Math.round(f.vx),onGround:f.onGround,animT:Math.round(f.animT*100)/100,blocking:f.blocking,ultFrame:f.ultFrame??null,ultRot:Math.round((f.ultRot||0)*100)/100,meter:Math.round(f.meter),combo:f.combo||0,transformT:Math.round(f.transformT*10)/10})),pr:this.projectiles.map(p=>({x:Math.round(p.x),y:Math.round(p.y),color:p.color,r:p.r})),timer:Math.ceil(this.timer),round:this.round,wins:this.wins,phase:this.phase,winner:this.winner,ultWho:this.ultWho,phaseT:Math.round(this.phaseT*100)/100,t:Date.now()};}
  applySnapshot(s){if(!s)return;if(s.mapId)this.mapId=s.mapId;s.p.forEach((sp,i)=>{const f=this.p[i],ox=f.x,oy=f.y;Object.assign(f,sp);if(Math.abs(sp.x-ox)<240)f.x=ox+(sp.x-ox)*.65;if(Math.abs(sp.y-oy)<240)f.y=oy+(sp.y-oy)*.65;});this.projectiles=s.pr||[];this.timer=s.timer;this.round=s.round;this.wins=s.wins;this.phase=s.phase;this.winner=s.winner;this.ultWho=s.ultWho??-1;this.phaseT=s.phaseT??this.phaseT;}
 }
-function cpuInput(sim,dt,state){
+function cpuInput(sim,dt,state,diffId){
+ const D=difficultyById(diffId||state.diff||"medium");
  state.t-=dt;const me=sim.p[1],foe=sim.p[0],d=foe.x-me.x,ad=Math.abs(d);
- if(state.t<=0){state.t=.25+Math.random()*.35;state.plan=Math.random();}
+ if(state.t<=0){state.t=D.react+Math.random()*D.react;state.plan=Math.random();}
  const inp={x:0};
  if(sim.phase!=="fight")return inp;
  if(ad>198)inp.x=Math.sign(d);
  else if(ad<70&&state.plan<.25)inp.x=-Math.sign(d);
- else inp.x=state.plan<.6?Math.sign(d)*.6:0;
- if(me.meter>=100&&ad<690)inp.ult=true;
- if(ad<138&&Math.random()<.055)inp.atk=true;
- if(ad>238&&ad<690&&me.ablCd<=0&&Math.random()<.02)inp.abl=true;
- if(ad<130&&foe.state==="attack"&&Math.random()<.35)inp.block=true;
- if(Math.random()<.006)inp.jump=true;
- if(ad>345&&Math.random()<.008)inp.dash=true;
+ else inp.x=state.plan<.35+D.aggro*.5?Math.sign(d)*.7:0;
+ if(D.ult&&me.meter>=100&&ad<690)inp.ult=true;
+ if(ad<138&&Math.random()<.02+D.aggro*.05)inp.atk=true;
+ if(ad>238&&ad<690&&me.ablCd<=0&&Math.random()<D.abl)inp.abl=true;
+ // block / parry: harder bots tap block right as you attack (parry timing)
+ if(ad<170&&foe.state==="attack"&&Math.random()<D.block)inp.block=true;
+ else if(ad<130&&Math.random()<D.block*.12)inp.block=true;
+ if(Math.random()<.004+D.tech*.008)inp.jump=true;
+ if(ad>345&&Math.random()<.004+D.tech*.012)inp.dash=true;
+ // TECH: dash-cancel out of own attack, air dash to chase (hard/nightmare)
+ if((me.state==="attack"||me.state==="ability")&&Math.random()<D.tech*.09){inp.dash=true;inp.x=Math.sign(d);}
+ if(!me.onGround&&ad>220&&Math.random()<D.tech*.05){inp.dash=true;inp.x=Math.sign(d);}
  return inp;
 }
-if(typeof module!=="undefined")module.exports={MAPS,mapById,START_RATING,expectedScore,ratingDelta,ratingTier,findMatch,smoothPose,W,H,GROUND,ARENA,FIGHTERS,ULT_DUR,ULT_IMPACT,fitView,ultPath,QUESTS,QUEST_LINES,defaultProgress,questLineDone,questLineText,isUnlocked,Sim,makeRoomCode,attackHitbox,fighterBox,overlaps,cpuInput,clamp,sanitizeUsername,syntheticEmail,validateCreds};
+if(typeof module!=="undefined")module.exports={MAPS,mapById,isLandscape,shouldSuggestLandscape,flipLabel,cleanChatText,dmThreadKey,isBanned,isMuted,grantCap,canModerate,DIFFICULTIES,difficultyById,roomShareText,START_RATING,expectedScore,ratingDelta,ratingTier,findMatch,smoothPose,W,H,GROUND,ARENA,FIGHTERS,ULT_DUR,ULT_IMPACT,fitView,ultPath,QUESTS,QUEST_LINES,defaultProgress,questLineDone,questLineText,isUnlocked,Sim,makeRoomCode,attackHitbox,fighterBox,overlaps,cpuInput,clamp,sanitizeUsername,syntheticEmail,validateCreds};
 
 if(typeof document!=="undefined"){
 const $=id=>document.getElementById(id);
@@ -226,7 +290,42 @@ function resizeCanvas(){
  view=fitView(canvas.width,canvas.height); // uniform scale: never stretched/smushed
  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
 }
-addEventListener("resize",resizeCanvas);addEventListener("orientationchange",()=>setTimeout(resizeCanvas,60));
+addEventListener("resize",()=>{resizeCanvas();if(isLandscape(innerWidth,innerHeight))hideRotatePrompt();});
+addEventListener("orientationchange",()=>setTimeout(()=>{resizeCanvas();if(isLandscape(innerWidth,innerHeight))hideRotatePrompt();},60));
+/* Screen rotation: fullscreen + landscape lock where the browser allows it,
+   CSS prompt fallback (e.g. iPhone Safari). Portrait letterbox always works. */
+let flippedControls=false;
+try{flippedControls=localStorage.getItem("aod_flip_controls")==="1";}catch(e){}
+function applyFlipControls(){
+ document.body.classList.toggle("flipped-controls",flippedControls);
+ for(const id of ["flipBtn","flipPauseBtn"]){const b=$(id);if(b)b.lastChild.textContent=flipLabel(flippedControls);}
+}
+function toggleFlipControls(){
+ flippedControls=!flippedControls;
+ try{localStorage.setItem("aod_flip_controls",flippedControls?"1":"0");}catch(e){}
+ applyFlipControls();
+}
+function showRotatePrompt(){$("rotatePrompt").classList.remove("hidden");}
+function hideRotatePrompt(){const p=$("rotatePrompt");if(p)p.classList.add("hidden");}
+async function rotateScreen(){
+ try{
+  if(document.fullscreenElement){ // already rotated/fullscreen: undo
+   if(screen.orientation&&screen.orientation.unlock)screen.orientation.unlock();
+   await document.exitFullscreen();hideRotatePrompt();setTimeout(resizeCanvas,80);return true;
+  }
+  const el=document.documentElement;
+  if(el.requestFullscreen)await el.requestFullscreen();
+  else if(el.webkitRequestFullscreen)el.webkitRequestFullscreen();
+  if(screen.orientation&&screen.orientation.lock)await screen.orientation.lock("landscape");
+  hideRotatePrompt();setTimeout(resizeCanvas,80);return true;
+ }catch(e){showRotatePrompt();return false;} // browser refused: prompt to turn phone manually
+}
+function maybeSuggestLandscape(){ // once ever, on first match start in portrait
+ let seen=false;try{seen=localStorage.getItem("aod_rotate_suggested")==="1";}catch(e){}
+ if(!shouldSuggestLandscape(innerWidth,innerHeight,seen))return;
+ try{localStorage.setItem("aod_rotate_suggested","1");}catch(e){}
+ showRotatePrompt();
+}
 const fightersImg=new Image();fightersImg.src="assets/fighters-hd.webp";
 ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
 const decorImg=new Image();decorImg.src="assets/decor.webp";
@@ -390,6 +489,9 @@ function updateHud(){
  $("ultBtn").classList.toggle("ready",mine.meter>=100);
  $("name1").textContent=(matchNames[0]?matchNames[0]+" · ":"")+sim.p[0].def.name+(sim.p[0].transformT>0?" · "+sim.p[0].def.form:"");
  $("name2").textContent=(matchNames[1]?matchNames[1]+" · ":"")+sim.p[1].def.name+(sim.p[1].transformT>0?" · "+sim.p[1].def.form:"")+(mode==="cpu"?" (CPU)":"");
+ const mineCombo=(online&&online.role==="guest"?sim.p[1]:sim.p[0]).combo||0;
+ const ce=$("combo");ce.textContent=mineCombo>=2?mineCombo+" HIT COMBO!":"";
+ ce.classList.toggle("hidden",mineCombo<2);
  const b=$("banner");
  if(sim.phase==="intro"){b.textContent="ROUND "+sim.round;b.classList.remove("hidden");}
  else if(sim.phase==="roundEnd"){b.textContent="K.O.!";b.classList.remove("hidden");}
@@ -398,6 +500,7 @@ function updateHud(){
 function startMatch(c1,c2,m,names,pfps,mapId){
  const mine=m==="online"&&online&&online.role==="guest"?c2:c1;
  if(!isUnlocked(prog,mine)){setStatus(FIGHTERS[mine].name+" is locked. "+lockText(mine));return;}
+ if(account&&isBanned(account)){setStatus("You are banned"+(account.banReason?": "+account.banReason:"")+".");return;}
  sim=new Sim(c1,c2,mapId||selectedMap);mode=m;paused=false;cpuState={t:0,plan:0};resultRecorded=false;
  matchNames=names||[account?account.username:"Guest",m==="cpu"?"CPU":"Guest"];
  matchPfps=pfps||[profilePfpSrc(account||guestProfile()),fighterPfpData(c2)];
@@ -405,6 +508,7 @@ function startMatch(c1,c2,m,names,pfps,mapId){
  $("name1").textContent=FIGHTERS[c1].name;$("name2").textContent=FIGHTERS[c2].name+(m==="cpu"?" (CPU)":"");
  $("menu").classList.add("hidden");$("victory").classList.add("hidden");$("pause").classList.add("hidden");
  $("hud").classList.remove("hidden");$("touch").classList.remove("hidden");
+ maybeSuggestLandscape();
 }
 function endMatch(){
  const iAmP1=!online||online.role==="host";
@@ -432,7 +536,7 @@ function loop(ts){
    while(acc>=step&&n<4){
     const inp1=localInput();
     let inp2;
-    if(mode==="cpu")inp2=cpuInput(sim,step,cpuState);
+    if(mode==="cpu")inp2=cpuInput(sim,step,cpuState,botDiff);
     else if(online&&online.role==="host")inp2=online.guestInput||{};
     else inp2={};
     sim.step(step,[inp1,inp2]);acc-=step;n++;
@@ -465,9 +569,26 @@ FIGHTERS.forEach((f,i)=>{
  b.onclick=()=>trySelect(i);
  grid.append(b);
 });
-$("cpuBtn").onclick=()=>{online=null;let cpu=Math.floor(Math.random()*6);if(cpu===selected)cpu=(cpu+1)%6;oppRating=START_RATING;startMatch(selected,cpu,"cpu",null,null,selectedMap);};
+let botDiff="medium";try{botDiff=localStorage.getItem("aod_bot_diff")||"medium";}catch(e){}
+function refreshDiff(){document.querySelectorAll(".diffBtn").forEach(b=>b.classList.toggle("sel",b.dataset.diff===botDiff));}
+document.querySelectorAll(".diffBtn").forEach(b=>b.onclick=()=>{botDiff=b.dataset.diff;
+ try{localStorage.setItem("aod_bot_diff",botDiff);}catch(e){}refreshDiff();
+ setStatus("Bot difficulty: "+difficultyById(botDiff).name);});
+refreshDiff();
+$("helpBtn").onclick=()=>showOnly("help");
+$("helpPauseBtn").onclick=()=>{$("pause").classList.add("hidden");showOnly("help");};
+$("closeHelpBtn").onclick=()=>showOnly(mode==="menu"?"menu":"menu");
+$("cpuBtn").onclick=()=>{online=null;let cpu=Math.floor(Math.random()*6);if(cpu===selected)cpu=(cpu+1)%6;oppRating=START_RATING;
+ startMatch(selected,cpu,"cpu",null,null,selectedMap);
+ const D=difficultyById(botDiff);sim.p[1].dmgMult=D.dmgMult;sim.p[1].speedMult=D.speedMult;cpuState.diff=botDiff;
+ setStatus("");$("name2").textContent=FIGHTERS[cpu].name+" ("+D.name+" CPU)";};
 $("pauseBtn").onclick=()=>{if(mode==="cpu"){paused=true;$("pause").classList.remove("hidden");}};
 $("resumeBtn").onclick=()=>{paused=false;$("pause").classList.add("hidden");};
+$("rotateBtn").onclick=rotateScreen;$("rotatePauseBtn").onclick=rotateScreen;
+$("flipBtn").onclick=toggleFlipControls;$("flipPauseBtn").onclick=toggleFlipControls;
+$("rotateNowBtn").onclick=rotateScreen;
+$("rotateDismissBtn").onclick=hideRotatePrompt;
+applyFlipControls();
 $("quitBtn").onclick=toMenu;$("menuBtn").onclick=toMenu;
 $("rematchBtn").onclick=()=>{
  if(online){$("status").textContent="Rematch: create/join a new room.";toMenu();return;}
@@ -507,6 +628,7 @@ $("createBtn").onclick=async()=>{
   await ref.set({hostChar:selected,guestChar:null,status:"waiting",guestInput:{},snapshot:null,created:Date.now(),mapId:selectedMap,hostProfile:publicProfile()});
   online={role:"host",code,ref,guestInput:{},lastSend:0};
   setStatus("Room code: "+code+" — tell your friend to join!");
+  $("roomCodeBig").textContent=code;$("roomShare").classList.remove("hidden");$("shareStatus").textContent="";
   online.unsub=ref.onSnapshot(snap=>{
    const d=snap.data();if(!d)return;
    online.guestInput=d.guestInput||{};
@@ -514,6 +636,21 @@ $("createBtn").onclick=async()=>{
   },err=>setStatus("Online error: "+err.message));
  }catch(e){setStatus("Could not create room: "+e.message+" (see README rules)");}
 };
+function roomShareUrl(code){return location.origin+location.pathname+"?room="+code;}
+$("copyRoomBtn").onclick=async()=>{
+ const code=$("roomCodeBig").textContent.trim();
+ try{await navigator.clipboard.writeText(roomShareText(code,roomShareUrl(code)));
+  $("shareStatus").textContent="Copied! Paste it to your friend.";}
+ catch(e){$("shareStatus").textContent="Copy this code: "+code;}
+};
+$("shareRoomBtn").onclick=async()=>{
+ const code=$("roomCodeBig").textContent.trim(),text=roomShareText(code,roomShareUrl(code));
+ try{if(navigator.share)await navigator.share({title:"AREAS OF DOOM",text,url:roomShareUrl(code)});
+  else{await navigator.clipboard.writeText(text);$("shareStatus").textContent="Copied! Paste it to your friend.";}}
+ catch(e){/* user closed share sheet */}
+};
+try{const pre=new URLSearchParams(location.search).get("room");
+ if(pre)$("roomInput").value=pre.toUpperCase().slice(0,5);}catch(e){}
 $("joinBtn").onclick=async()=>{
  const code=$("roomInput").value.trim().toUpperCase();
  if(code.length!==5){setStatus("Enter the 5-letter room code.");return;}
@@ -578,7 +715,7 @@ function refreshProfileUI(){
  $("accountBtn").classList.toggle("hidden",!!account);
  $("profileBtn").classList.toggle("hidden",!account);
 }
-function showOnly(id){["menu","auth","profile","quests","codes","owner","board"].forEach(x=>$(x).classList.toggle("hidden",x!==id));}
+function showOnly(id){["menu","auth","profile","quests","codes","owner","board","chat","dms","help"].forEach(x=>$(x).classList.toggle("hidden",x!==id));}
 async function handleAuth(user){
  if(!user||user.isAnonymous){if(account){account=null;refreshProfileUI();}return;}
  await initFirebase();
@@ -642,7 +779,7 @@ $("profileBtn").onclick=openProfile;
 $("closeProfileBtn").onclick=()=>showOnly("menu");
 $("logoutBtn").onclick=async()=>{
  try{await initFirebase();await firebase.auth().signOut();}catch(e){}
- account=null;draft=null;isOwner=false;refreshProgression();refreshProfileUI();showOnly("menu");setStatus("Logged out. Playing as guest.");
+ account=null;draft=null;isOwner=false;isAdmin=false;myRole="player";refreshProgression();refreshProfileUI();showOnly("menu");setStatus("Logged out. Playing as guest.");
 };
 $("saveProfileBtn").onclick=async()=>{
  if(!account||!draft)return;
@@ -702,7 +839,7 @@ FIGHTERS.forEach((f,i)=>{
 /* Progression: gems, unlocks (NO summoning), quests, daily, codes, Owner */
 let prog=(()=>{try{return {...defaultProgress(),...JSON.parse(localStorage.getItem("aod_progress")||"{}")};}catch(e){return defaultProgress();}})();
 prog.stats={...defaultProgress().stats,...(prog.stats||{})};
-let isOwner=false;
+let isOwner=false,isAdmin=false,myRole="player";
 function saveProg(){
  try{localStorage.setItem("aod_progress",JSON.stringify(prog));}catch(e){}
  if(account&&db)db.collection("arenaPlayers").doc(account.uid).set({rating:prog.rating||START_RATING,gems:prog.gems,unlocked:prog.unlocked,stats:prog.stats,claimed:prog.claimed,redeemed:prog.redeemed,lastDaily:prog.lastDaily,updated:Date.now()},{merge:true}).catch(()=>{});
@@ -727,6 +864,7 @@ function refreshProgression(){
   const t=e.querySelector(".lockTag");if(t)t.textContent=lockText(i);
   e.classList.toggle("sel",i===selected);});
  const ob=$("ownerBtn");if(ob)ob.classList.toggle("hidden",!isOwner);
+ const ab=$("adminBtn");if(ab)ab.classList.toggle("hidden",!(isAdmin&&!isOwner));
 }
 function trySelect(i){
  if(isUnlocked(prog,i)){selected=i;refreshProgression();
@@ -778,7 +916,8 @@ $("questsBtn").onclick=()=>{renderQuests();showOnly("quests");};
 $("closeQuestsBtn").onclick=()=>showOnly("menu");
 $("codesBtn").onclick=()=>showOnly("codes");
 $("closeCodesBtn").onclick=()=>showOnly("menu");
-$("ownerBtn").onclick=()=>showOnly("owner");
+$("ownerBtn").onclick=()=>openStaff();
+$("adminBtn").onclick=()=>openStaff();
 $("closeOwnerBtn").onclick=()=>showOnly("menu");
 $("dailyBtn").onclick=()=>{
  const today=new Date().toISOString().slice(0,10);
@@ -844,8 +983,215 @@ async function checkOwner(){
    isOwner=true;
   }else if(snap.exists&&snap.data().uid===account.uid)isOwner=true;
  }catch(e){isOwner=account.username==="rizz";}
+ isAdmin=account.role==="admin"||isOwner;
+ myRole=isOwner?"owner":isAdmin?"admin":"player";
+ if(isBanned(account))setStatus("You are banned"+(account.banReason?": "+account.banReason:"")+".");
  refreshProgression();
 }
+
+
+/* Global chat, DMs, Owner/Admin menus (arenaChat / arenaDMs / arenaPlayers.role) */
+let chatUnsub=null,dmPeer=null,staffTarget=null,blockedUids=[];
+function esc(t){return String(t||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function meActor(){return account?{uid:account.uid,role:myRole}:null;}
+async function refreshMyStanding(){ // re-read own doc so bans/mutes/roles apply live
+ if(!account)return;
+ try{await initFirebase();const s=await db.collection("arenaPlayers").doc(account.uid).get();
+  if(s.exists){Object.assign(account,s.data());blockedUids=account.blocked||[];
+   isAdmin=account.role==="admin"||isOwner;myRole=isOwner?"owner":isAdmin?"admin":"player";refreshProgression();}
+ }catch(e){}
+}
+function chatRow(d,id){
+ const row=document.createElement("div");row.className="msgRow";
+ const img=document.createElement("img");img.src=d.pfp||fighterPfpData(0);row.append(img);
+ const body=document.createElement("div");body.className="msgBody";
+ const tag=d.role==="owner"?'<span class="roleTag">OWNER</span>':d.role==="admin"?'<span class="roleTag admin">ADMIN</span>':"";
+ body.innerHTML='<span class="msgName">'+esc(d.name)+"</span>"+tag+"<br>"+esc(d.text);
+ body.querySelector(".msgName").onclick=()=>{if(account&&d.uid!==account.uid)openDmWith(d.uid,d.name);};
+ row.append(body);
+ const tools=document.createElement("div");tools.className="msgTools";
+ if(account&&d.uid!==account.uid){
+  const dm=document.createElement("button");dm.className="blue";dm.textContent="DM";
+  dm.onclick=()=>openDmWith(d.uid,d.name);tools.append(dm);
+  const bl=document.createElement("button");bl.className="red";bl.textContent=blockedUids.includes(d.uid)?"UNBLOCK":"BLOCK";
+  bl.onclick=()=>toggleBlock(d.uid);tools.append(bl);
+ }
+ if(account&&(d.uid===account.uid||myRole!=="player")){
+  const del=document.createElement("button");del.className="red";del.textContent="DELETE";
+  del.onclick=async()=>{try{await db.collection("arenaChat").doc(id).delete();}catch(e){$("chatStatus").textContent="Delete failed: "+e.message;}};
+  tools.append(del);
+ }
+ row.append(tools);return row;
+}
+async function openChat(){
+ showOnly("chat");await refreshMyStanding();
+ try{
+  await ensureOnlineAuth();
+  if(chatUnsub)chatUnsub();
+  chatUnsub=db.collection("arenaChat").orderBy("ts","desc").limit(60).onSnapshot(snap=>{
+   const list=$("chatList");list.innerHTML="";
+   snap.docs.slice().reverse().forEach(doc=>{const d=doc.data();
+    if(blockedUids.includes(d.uid))return;list.append(chatRow(d,doc.id));});
+   list.scrollTop=list.scrollHeight;
+  },e=>{$("chatStatus").textContent="Chat unavailable: "+e.message+" (publish arenaChat rules, see README)";});
+ }catch(e){$("chatStatus").textContent=e.message;}
+}
+$("chatBtn").onclick=openChat;
+$("closeChatBtn").onclick=()=>{if(chatUnsub)chatUnsub();chatUnsub=null;showOnly("menu");};
+$("chatSendBtn").onclick=async()=>{
+ const text=cleanChatText($("chatInput").value);
+ if(!account){$("chatStatus").textContent="Log in to chat.";return;}
+ if(!text)return;
+ await refreshMyStanding();
+ if(isBanned(account)){$("chatStatus").textContent="You are banned.";return;}
+ if(isMuted(account)){$("chatStatus").textContent="You are muted by staff.";return;}
+ try{await initFirebase();
+  await db.collection("arenaChat").add({uid:account.uid,name:account.username,pfp:profilePfpSrc(account),role:myRole,text,ts:Date.now()});
+  $("chatInput").value="";$("chatStatus").textContent="";
+ }catch(e){$("chatStatus").textContent="Send failed: "+e.message;}
+};
+async function toggleBlock(uid){
+ if(!account)return;
+ blockedUids=blockedUids.includes(uid)?blockedUids.filter(x=>x!==uid):[...blockedUids,uid];
+ account.blocked=blockedUids;
+ try{await initFirebase();await db.collection("arenaPlayers").doc(account.uid).set({blocked:blockedUids},{merge:true});}catch(e){}
+ openChat();
+}
+async function openDms(){
+ if(!account){setStatus("Log in to use DMs.");showOnly("auth");return;}
+ showOnly("dms");await refreshMyStanding();renderDmThreads();
+}
+$("dmBtn").onclick=openDms;
+$("closeDmsBtn").onclick=()=>showOnly("menu");
+async function myDmDocs(){
+ await initFirebase();
+ const [a,b]=await Promise.all([
+  db.collection("arenaDMs").where("to","==",account.uid).limit(100).get(),
+  db.collection("arenaDMs").where("from","==",account.uid).limit(100).get()]);
+ const map=new Map();[...a.docs,...b.docs].forEach(d=>map.set(d.id,{id:d.id,...d.data()}));
+ return [...map.values()].sort((x,y)=>x.ts-y.ts);
+}
+async function renderDmThreads(){
+ const box=$("dmThreads");box.innerHTML="Loading...";
+ try{
+  const msgs=await myDmDocs(),threads=new Map();
+  for(const m of msgs){const peer=m.from===account.uid?m.to:m.from;
+   const peerName=m.from===account.uid?m.toName:m.fromName;
+   if(blockedUids.includes(peer))continue;
+   threads.set(peer,{peer,peerName,last:m});}
+  box.innerHTML=threads.size?"":"No DMs yet. Tap a name in Global Chat to message someone.";
+  for(const t of threads.values()){
+   const row=document.createElement("div");row.className="playerRow";
+   row.innerHTML="<b>"+esc(t.peerName||"Player")+"</b><span>"+esc(t.last.text.slice(0,40))+"</span>";
+   row.onclick=()=>openDmWith(t.peer,t.peerName);box.append(row);
+  }
+  if(dmPeer)renderDmThread(msgs);
+ }catch(e){box.textContent="DMs unavailable: "+e.message+" (publish arenaDMs rules, see README)";}
+}
+function openDmWith(uid,name){
+ if(!account){setStatus("Log in to use DMs.");showOnly("auth");return;}
+ dmPeer={uid,name:name||"Player"};showOnly("dms");
+ $("dmTitle").textContent="Chat with "+dmPeer.name;
+ $("dmBlockBtn").classList.remove("hidden");
+ $("dmBlockBtn").textContent=blockedUids.includes(uid)?"UNBLOCK":"BLOCK";
+ renderDmThreads();
+}
+function renderDmThread(msgs){
+ const list=$("dmList");list.innerHTML="";
+ for(const m of msgs){
+  const peer=m.from===account.uid?m.to:m.from;
+  if(peer!==dmPeer.uid)continue;
+  const row=document.createElement("div");row.className="msgRow";
+  row.innerHTML='<div class="msgBody"><span class="msgName">'+esc(m.from===account.uid?"You":m.fromName)+"</span><br>"+esc(m.text)+"</div>";
+  list.append(row);
+ }
+ list.scrollTop=list.scrollHeight;
+}
+$("dmSendBtn").onclick=async()=>{
+ const text=cleanChatText($("dmInput").value);
+ if(!account||!dmPeer||!text)return;
+ await refreshMyStanding();
+ if(isBanned(account)){$("dmStatus").textContent="You are banned.";return;}
+ if(isMuted(account)){$("dmStatus").textContent="You are muted by staff.";return;}
+ if(blockedUids.includes(dmPeer.uid)){$("dmStatus").textContent="You blocked this player. Unblock to message.";return;}
+ try{await initFirebase();
+  await db.collection("arenaDMs").add({from:account.uid,to:dmPeer.uid,fromName:account.username,toName:dmPeer.name,
+   thread:dmThreadKey(account.uid,dmPeer.uid),text,ts:Date.now(),read:false});
+  $("dmInput").value="";$("dmStatus").textContent="";renderDmThreads();
+ }catch(e){$("dmStatus").textContent="Send failed: "+e.message;}
+};
+$("dmBlockBtn").onclick=async()=>{if(dmPeer){await toggleBlock(dmPeer.uid);openDmWith(dmPeer.uid,dmPeer.name);}};
+/* Staff menu: Owner full, Admin limited */
+FIGHTERS.forEach((f,i)=>{const o=document.createElement("option");o.value=i;o.textContent=f.name;$("grantChar").append(o);});
+async function openStaff(){
+ if(myRole==="player")return;
+ showOnly("owner");await refreshMyStanding();
+ $("staffTitle").textContent=isOwner?"OWNER MENU":"ADMIN MENU";
+ $("codeMaker").classList.toggle("hidden",!isOwner);
+ $("promoteHint").classList.toggle("hidden",!isOwner);
+ $("promoteBtn").classList.toggle("hidden",!isOwner);
+ $("demoteBtn").classList.toggle("hidden",!isOwner);
+ renderPlayers();
+}
+async function renderPlayers(){
+ const box=$("playerList");box.innerHTML="Loading players...";
+ try{
+  await initFirebase();
+  const snap=await db.collection("arenaPlayers").limit(100).get();
+  box.innerHTML="";
+  snap.docs.forEach(doc=>{
+   const d={uid:doc.id,...doc.data()};
+   const role=d.username==="rizz"?"owner":(d.role||"player");
+   const row=document.createElement("div");row.className="playerRow"+(staffTarget&&staffTarget.uid===d.uid?" sel":"");
+   const flags=[role.toUpperCase(),isBanned(d)?"BANNED":"",isMuted(d)?"MUTED":""].filter(Boolean).join(" · ");
+   row.innerHTML="<b>"+esc(d.username||"Player")+"</b><span>"+flags+" · "+(d.gems||0)+" gems · rating "+(d.rating||START_RATING)+"</span>";
+   row.onclick=()=>{staffTarget={...d,role};renderPlayers();showStaffActions();};
+   box.append(row);
+  });
+  if(!snap.docs.length)box.textContent="No players yet.";
+ }catch(e){box.textContent="Players unavailable: "+e.message;}
+}
+function showStaffActions(){
+ if(!staffTarget)return;
+ $("staffActions").classList.remove("hidden");
+ $("staffTarget").textContent="Selected: "+staffTarget.username+" ("+staffTarget.role+")";
+}
+async function staffUpdate(data,okMsg){
+ if(!staffTarget)return;
+ if(!canModerate(meActor(),staffTarget,"grant")&&!canModerate(meActor(),staffTarget,"ban")){
+  $("ownerStatus").textContent=myRole==="admin"?"Admins can only act on regular players — never Owner or admins.":"Not allowed.";return;}
+ try{await initFirebase();
+  await db.collection("arenaPlayers").doc(staffTarget.uid).set(data,{merge:true});
+  Object.assign(staffTarget,data);$("ownerStatus").textContent=okMsg;renderPlayers();showStaffActions();
+ }catch(e){$("ownerStatus").textContent="Failed: "+e.message+" (publish staff rules, see README)";}
+}
+$("grantGemsBtn").onclick=async()=>{
+ if(!staffTarget)return;
+ const amt=clamp(Math.floor(Number($("grantGems").value)||0),0,grantCap(myRole));
+ if(!amt){$("ownerStatus").textContent="Enter gems (max "+grantCap(myRole)+" for "+myRole+").";return;}
+ staffUpdate({gems:(staffTarget.gems||0)+amt},"Granted "+amt+" gems to "+staffTarget.username+".");
+};
+$("grantCharBtn").onclick=()=>{
+ if(!staffTarget)return;const i=Number($("grantChar").value);
+ const unlocked=[...new Set([...(staffTarget.unlocked||[0]),i])];
+ staffUpdate({unlocked},"Granted "+FIGHTERS[i].name+" to "+staffTarget.username+".");
+};
+$("banBtn").onclick=()=>{
+ if(!staffTarget)return;const dur=Number($("banDur").value);
+ staffUpdate({bannedUntil:dur===0?-1:Date.now()+dur,banReason:cleanChatText($("banReason").value)||"Banned by staff"},
+  "Banned "+staffTarget.username+".");
+};
+$("unbanBtn").onclick=()=>staffUpdate({bannedUntil:0,banReason:""},"Unbanned "+(staffTarget||{}).username+".");
+$("muteBtn").onclick=()=>staffUpdate({mutedUntil:Date.now()+3600000},"Muted "+(staffTarget||{}).username+" for 1 hour.");
+$("unmuteBtn").onclick=()=>staffUpdate({mutedUntil:0},"Unmuted "+(staffTarget||{}).username+".");
+$("promoteBtn").onclick=()=>{
+ if(!staffTarget||!canModerate(meActor(),staffTarget,"promote")){$("ownerStatus").textContent="Owner only.";return;}
+ staffUpdate({role:"admin"},staffTarget.username+" is now an Admin.");
+};
+$("demoteBtn").onclick=()=>{
+ if(!staffTarget||!canModerate(meActor(),staffTarget,"demote")){$("ownerStatus").textContent="Owner only.";return;}
+ staffUpdate({role:"player"},staffTarget.username+" is no longer an Admin.");
+};
 
 /* Map select */
 MAPS.forEach(m=>{

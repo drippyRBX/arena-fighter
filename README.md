@@ -176,3 +176,94 @@ the existing profile doc — no new rule.)
 Tests: `node test/game.test.mjs` — **88 pass, 0 fail** (adds maps, rating
 math/tiers, matchmaking window, smooth-pose lean/squash). All `$("id")`
 refs exist, zero emoji. Not phone/two-device tested yet.
+
+## Rotation, chat/DMs/staff, difficulty/techs (Dec 20, 2026) — deploy ?v=2
+- **ROTATE SCREEN** (menu + pause): fullscreen + `screen.orientation.lock("landscape")`
+  where allowed; pressing again unlocks/exits. Fallback prompt "Turn your phone
+  sideways" (arena model icon + animated phone model, ROTATE NOW / PLAY ANYWAY) —
+  iPhone Safari can't lock orientation, portrait letterbox still works.
+- **FLIP CONTROLS** (menu + pause, saved `aod_flip_controls`): joystick right,
+  buttons left.
+- Landscape auto-suggested once ever on first match start in portrait
+  (`aod_rotate_suggested`), dismissible.
+- **Global chat** (`arenaChat`): realtime last 60, 240-char cap, role tags
+  (OWNER/ADMIN), tap name/DM button to DM, block/unblock (blocked hidden),
+  staff + author can delete. Guests can read; log in to send. Muted/banned can't send.
+- **DMs** (`arenaDMs`): inbox threads, conversation, block. Rules below make
+  DMs readable ONLY by the two participants — staff/Owner cannot read others' DMs.
+- **OWNER MENU** (Rizz): code maker (existing), all players list, grant
+  gems (up to 1,000,000) / characters, ban (1h/1d/7d/forever + reason) / unban,
+  mute 1h / unmute, promote/demote admins.
+- **ADMIN MENU** (admins Rizz picks): all players, grant gems (cap 1,000) /
+  characters, ban/mute regular players only, chat delete. Admins can NEVER
+  ban/mute/grant against Owner or other admins, and can't promote (enforced in
+  `canModerate` + rules below). Owner can't ban self. Banned players can't
+  start matches or chat; standing re-read before chat/DM/staff actions.
+- Role/ban/mute/block fields live on `arenaPlayers/{uid}`:
+  `role` ("player"/"admin"), `bannedUntil` (-1 = forever), `banReason`,
+  `mutedUntil`, `blocked` [uids]. Owner is `arenaMeta/owner` uid (username rizz claims).
+- **Room share:** CREATE ROOM shows a big room-code card with COPY CODE and
+  SHARE (Web Share API, clipboard fallback); shared link `?room=CODE` prefills JOIN.
+- **Bot difficulty:** Easy/Medium/Hard/Nightmare selectable on menu (saved
+  `aod_bot_diff`): reaction time, aggression, block/parry rate, ability/ult use,
+  tech use, damage/speed multipliers (Easy .7x dmg, Nightmare 1.28x).
+- **Techs** (HELP / TECHS panel in menu + pause): dash-cancel (dash out of
+  attack/ability), air dash (once per jump), parry (fresh block tap as hit
+  lands: zero damage, attacker staggered, +meter), combo counter (HUD +
+  "N HITS!", resets when hit/after 2.2s), wall bounce (hard knockback into
+  arena edge bounces back +3 damage). Hard/Nightmare bots use techs too.
+- Tests: **117 pass, 0 fail** (adds rotation helpers, moderation matrix,
+  parry/combo/dash-cancel/air-dash/wall-bounce, difficulty, share text).
+  All `$("id")` refs exist, zero emoji. Not phone/two-device tested yet.
+
+**Extra Firestore rules needed (chat/DMs/staff) — add + Publish:**
+```
+function isOwner() {
+  return request.auth != null &&
+    exists(/databases/$(database)/documents/arenaMeta/owner) &&
+    get(/databases/$(database)/documents/arenaMeta/owner).data.uid == request.auth.uid;
+}
+function myRole() {
+  return get(/databases/$(database)/documents/arenaPlayers/$(request.auth.uid)).data.role;
+}
+function isAdmin() { return request.auth != null && myRole() == "admin"; }
+function isStaff() { return isOwner() || isAdmin(); }
+
+match /arenaChat/{msg} {
+  allow read: if true;
+  allow create: if request.auth != null && request.resource.data.uid == request.auth.uid
+    && request.resource.data.text.size() <= 240;
+  allow update: if false;
+  allow delete: if request.auth != null &&
+    (resource.data.uid == request.auth.uid || isStaff());
+}
+match /arenaDMs/{msg} {
+  // Private: only the two participants can read. Staff/Owner get NO access.
+  allow read: if request.auth != null &&
+    (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
+  allow create: if request.auth != null && request.resource.data.from == request.auth.uid
+    && request.resource.data.text.size() <= 240;
+  allow update: if request.auth != null && resource.data.to == request.auth.uid;
+  allow delete: if request.auth != null &&
+    (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
+}
+match /arenaPlayers/{uid} {
+  allow read: if true;
+  allow create: if request.auth != null && request.auth.uid == uid;
+  // Self edits own profile; Owner edits anyone; Admin edits regular players
+  // only (never Owner/admins) and can never change role.
+  allow update: if request.auth != null && (
+    request.auth.uid == uid ||
+    isOwner() ||
+    (isAdmin() && resource.data.role == "player" &&
+     request.resource.data.role == resource.data.role)
+  );
+  allow delete: if false;
+}
+```
+Note: the `arenaPlayers` block above REPLACES the earlier one. Helper
+functions go inside `service cloud.firestore { match /databases/{database}/documents { ... } }`.
+Honest limits: chat has no profanity filter/rate limit yet; mute/ban checks are
+client-enforced for gameplay (rules stop staff abuse + DM snooping, but a
+modified client could still post — tighten create rules with banned/muted
+lookups if needed); admin gem cap is client-enforced.
