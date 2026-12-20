@@ -9,12 +9,12 @@ const FIGHTERS=[
 {id:"death",spriteRow:-1,artPending:true,name:"Death",title:"Silent Reaper",cost:0,quest:{wins:10,ults:5,label:"Win 10 battles + use 5 ultimates"},speed:7.0,weight:1.12,power:1.35,skin:"#d8d2c4",hair:"#11131c",top:"#171923",pants:"#0d0f16",accent:"#9d6bff",hairStyle:"hood",scythe:true,ult:"Final Judgment",desc:"Quest-line OP reaper."},
 {id:"krampus",spriteRow:-1,artPending:true,name:"Krampus",title:"Sack of Doom",cost:0,quest:{wins:15,damage:3000,label:"Win 15 battles + deal 3000% damage"},speed:6.5,weight:1.25,power:1.45,skin:"#8a5a44",hair:"#2b1712",top:"#5b171d",pants:"#241016",accent:"#ffcf3f",hairStyle:"horns",ult:"Sack of Doom Slam",desc:"Quest-line heavy demon."}];
 const MAPS=[
-{id:"sky",img:"assets/maps/sky-islands.webp",name:"Sky Islands",sky:["#79c7ff","#dff6ff"],far:"#8fd0a8",ground:"#5b8f5a",trim:"#ffd166"},
-{id:"volcano",img:"assets/maps/volcanic-doom.webp",name:"Volcanic Doom",sky:["#2b102e","#8f2d2d"],far:"#4a2028",ground:"#33262b",trim:"#ff7a1a"},
-{id:"shrine",img:"assets/maps/cherry-shrine.webp",name:"Cherry Shrine",sky:["#ffd6e8","#fff3d6"],far:"#f2a7c3",ground:"#7a5a43",trim:"#ff5f9e"},
-{id:"frost",img:"assets/maps/frozen-aurora.webp",name:"Frozen Aurora",sky:["#10284f","#63e6c6"],far:"#bfefff",ground:"#dcefff",trim:"#62d8ff"},
-{id:"desert",img:"assets/maps/desert-colosseum.webp",name:"Desert Colosseum",sky:["#ffb35c","#fff0bd"],far:"#d99a55",ground:"#c98d4e",trim:"#fff1a8"},
-{id:"neon",img:"assets/maps/neon-rooftop.webp",name:"Neon Rooftop",sky:["#111636","#5b2b82"],far:"#26315f",ground:"#20263d",trim:"#00e5ff"}];
+{id:"sky",img:"assets/maps/sky-islands.webp?v=13",name:"Sky Islands",sky:["#79c7ff","#dff6ff"],far:"#8fd0a8",ground:"#5b8f5a",trim:"#ffd166"},
+{id:"volcano",img:"assets/maps/volcanic-doom.webp?v=13",name:"Volcanic Doom",sky:["#2b102e","#8f2d2d"],far:"#4a2028",ground:"#33262b",trim:"#ff7a1a"},
+{id:"shrine",img:"assets/maps/cherry-shrine.webp?v=13",name:"Cherry Shrine",sky:["#ffd6e8","#fff3d6"],far:"#f2a7c3",ground:"#7a5a43",trim:"#ff5f9e"},
+{id:"frost",img:"assets/maps/frozen-aurora.webp?v=13",name:"Frozen Aurora",sky:["#10284f","#63e6c6"],far:"#bfefff",ground:"#dcefff",trim:"#62d8ff"},
+{id:"desert",img:"assets/maps/desert-colosseum.webp?v=13",name:"Desert Colosseum",sky:["#ffb35c","#fff0bd"],far:"#d99a55",ground:"#c98d4e",trim:"#fff1a8"},
+{id:"neon",img:"assets/maps/neon-rooftop.webp?v=13",name:"Neon Rooftop",sky:["#111636","#5b2b82"],far:"#26315f",ground:"#20263d",trim:"#00e5ff"}];
 const SHOP=[
 {id:"spawn-portal",kind:"spawn",name:"Portal Drop",cost:150,desc:"Spawn through a spinning doom portal."},
 {id:"spawn-lightning",kind:"spawn",name:"Lightning Strike",cost:300,desc:"Crash in with lightning."},
@@ -25,7 +25,7 @@ const SHOP=[
 const DIFF={easy:{react:.35,aggro:.35,dmg:.7,speed:.82,label:"Easy"},medium:{react:.6,aggro:.6,dmg:.95,speed:.95,label:"Medium"},hard:{react:.85,aggro:.85,dmg:1.1,speed:1.05,label:"Hard"},nightmare:{react:1,aggro:1,dmg:1.3,speed:1.15,label:"Nightmare"}};
 /* Style 1 tall anime, cleaned up: ~7.5 heads, simple shapes, little detail noise. */
 const MODEL={height:224,headR:15,hipY:-104,neckY:-168,headY:-188,shoulder:30,upperArm:42,foreArm:40,thigh:52,shin:52};
-const SPRITE={src:"assets/fighters-style1.webp",cellW:320,cellH:384,frames:["idle","run","jump","punch","kick","ability","hurt","victory"]};
+const SPRITE={src:"assets/fighters-style1.webp?v=13",cellW:320,cellH:384,frames:["idle","run","jump","punch","kick","ability","hurt","victory"]};
 function spriteFrame(state,t){const map={idle:0,spawn:0,land:0,shield:0,run:1,dodge:1,jump:2,fall:2,attack:3,ability:5,ult:5,hurt:6,victory:7};let f=map[state]??0;if(state==="attack"&&Math.floor((t||0)*2)%2)f=4;return f;}
 const SHOWCASE=[{state:"idle",label:"IDLE",dur:1.4},{state:"run",label:"RUN",dur:1.4},{state:"attack",label:"ATTACK",dur:1.1},{state:"ability",label:"POWER",dur:1.1},{state:"ult",label:"ULTIMATE",dur:1.3},{state:"victory",label:"VICTORY",dur:1.4}];
 function showcaseAt(t){const total=SHOWCASE.reduce((a,x)=>a+x.dur,0);let x=((t%total)+total)%total;for(const step of SHOWCASE){if(x<step.dur)return{...step,phase:x/step.dur};x-=step.dur;}return{...SHOWCASE[0],phase:0};}
