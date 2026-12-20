@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>AREAS OF DOOM</title>
+<link rel="stylesheet" href="style.css">
+<link rel="preload" as="image" href="assets/fighters-hd.webp">
+<link rel="preload" as="image" href="assets/decor.webp">
+</head><body>
+<div id="app">
+ <canvas id="game" width="1280" height="720"></canvas>
+
+ <div id="hud" class="hidden">
+  <div class="fighterHud left"><div class="nameRow"><img id="pfp1" class="hudPfp" alt=""><div id="name1" class="fname">P1</div></div><div class="hpwrap"><div id="hp1" class="hp"></div></div><div class="ultwrap"><div id="ult1" class="ult"></div><span>ULT</span></div><div id="wins1" class="wins"></div></div>
+  <div id="timer">60</div>
+  <div class="fighterHud right"><div class="nameRow rightRow"><div id="name2" class="fname">P2</div><img id="pfp2" class="hudPfp" alt=""></div><div class="hpwrap"><div id="hp2" class="hp"></div></div><div class="ultwrap"><div id="ult2" class="ult"></div><span>ULT</span></div><div id="wins2" class="wins"></div></div>
+  <button id="pauseBtn" aria-label="Pause">II</button>
+ </div>
+ <div id="banner" class="hidden"></div>
+
+ <section id="menu" class="panel">
+  <div id="profileCard">
+    <img id="menuBanner" alt="">
+    <div id="profileRow">
+      <img id="menuPfp" alt="">
+      <div id="profileInfo"><b id="profileName">Guest</b><span id="profileStats">Play as guest, or log in to save your record.</span></div>
+      <button id="accountBtn" class="smallBtn blue"><canvas class="icon" data-icon="heart" width="192" height="192"></canvas>LOG IN</button>
+      <button id="profileBtn" class="smallBtn orange hidden"><canvas class="icon" data-icon="star" width="192" height="192"></canvas>PROFILE</button>
+    </div>
+  </div>
+  <h1>AREAS<br>OF DOOM</h1>
+  <p class="tag">1v1 battles. Best of 3. Fill your ULT meter, unleash the cutscene, transform!</p>
+  <div id="charGrid"></div>
+  <p class="tag">CHOOSE YOUR MAP</p>
+  <div id="mapGrid"></div>
+  <div class="row">
+    <button id="matchBtn" class="big red"><canvas class="icon" data-icon="swords" width="192" height="192"></canvas>MATCHMAKE</button>
+    <button id="cancelMatchBtn" class="big orange hidden">CANCEL SEARCH</button>
+    <button id="cpuBtn" class="big green"><canvas class="icon" data-icon="swords" width="192" height="192"></canvas>FIGHT CPU</button>
+    <button id="createBtn" class="big blue"><canvas class="icon" data-icon="castle" width="192" height="192"></canvas>CREATE ROOM</button>
+  </div>
+  <div class="row joinRow">
+    <input id="roomInput" maxlength="5" placeholder="ROOM CODE" autocomplete="off">
+    <button id="joinBtn" class="big orange"><canvas class="icon" data-icon="target" width="192" height="192"></canvas>JOIN</button>
+  </div>
+  <div id="gemBar"><canvas class="icon" data-icon="star" width="192" height="192"></canvas><b id="gemCount">0</b> GEMS · DOOM RATING <b id="ratingCount">1200 Silver Doom</b>
+    <button id="dailyBtn" class="smallBtn green">DAILY +100</button>
+    <button id="questsBtn" class="smallBtn blue">QUESTS</button>
+    <button id="codesBtn" class="smallBtn orange">CODES</button>
+    <button id="boardBtn" class="smallBtn blue">LEADERBOARD</button>
+    <button id="ownerBtn" class="smallBtn red hidden">OWNER</button>
+  </div>
+  <p id="status">Pick your fighter. No summoning — unlock fighters with gems or quest lines.</p>
+  <p class="controls">Phone: joystick + ATK / ABL / DASH / ULT<br>PC: WASD or arrows · J attack · K ability · L dash · U ultimate</p>
+ </section>
+
+ <section id="quests" class="panel hidden">
+  <h2>QUESTS</h2><p class="tag">Earn gems. Hard fighters unlock from quest lines.</p>
+  <div id="questList"></div>
+  <button id="closeQuestsBtn" class="big blue">BACK</button><p id="questStatus"></p>
+ </section>
+ <section id="codes" class="panel hidden">
+  <h2>REDEEM CODE</h2><p class="tag">Enter a code for gems or a character unlock.</p>
+  <input id="codeInput" maxlength="32" placeholder="CODE" autocomplete="off">
+  <button id="redeemBtn" class="big green">REDEEM</button>
+  <button id="closeCodesBtn" class="big blue">BACK</button><p id="codeStatus"></p>
+ </section>
+ <section id="owner" class="panel hidden">
+  <h2>OWNER PANEL</h2><p class="tag">Create any code with any reward. Codes are stored hashed.</p>
+  <input id="ownCode" maxlength="32" placeholder="CODE (blank = random)" autocomplete="off">
+  <input id="ownGems" type="number" min="0" max="1000000" placeholder="GEMS">
+  <label class="mainLabel">CHARACTER UNLOCK <select id="ownUnlock"><option value="">None</option></select></label>
+  <input id="ownUses" type="number" min="1" max="100000" placeholder="MAX USES">
+  <input id="ownDays" type="number" min="0" max="3650" placeholder="EXPIRES IN DAYS (0 = never)">
+  <button id="createCodeBtn" class="big green">CREATE CODE</button>
+  <button id="closeOwnerBtn" class="big blue">BACK</button><p id="ownerStatus"></p>
+ </section>
+ <section id="board" class="panel hidden">
+  <h2>DOOM RATING</h2><p class="tag">Top ranked fighters. Rating starts at 1200, win online matches to climb.</p>
+  <div id="boardList"></div>
+  <button id="closeBoardBtn" class="big blue">BACK</button>
+ </section>
+ <section id="auth" class="panel hidden">
+  <h2>ACCOUNT</h2>
+  <p class="tag">Save your wins, profile picture and banner.</p>
+  <input id="authUser" maxlength="16" placeholder="USERNAME" autocomplete="username">
+  <input id="authPass" type="password" maxlength="64" placeholder="PASSWORD (6+)" autocomplete="current-password">
+  <div class="row">
+    <button id="loginBtn" class="big green"><canvas class="icon" data-icon="heart" width="192" height="192"></canvas>LOG IN</button>
+    <button id="createAcctBtn" class="big blue"><canvas class="icon" data-icon="star" width="192" height="192"></canvas>CREATE</button>
+  </div>
+  <button id="guestBtn" class="big orange">PLAY AS GUEST</button>
+  <p id="authStatus"></p>
+ </section>
+
+ <section id="profile" class="panel hidden">
+  <h2>PROFILE</h2>
+  <div id="profilePreview">
+    <img id="profBanner" alt="">
+    <img id="profPfp" alt="">
+  </div>
+  <p id="profName" class="tag"></p>
+  <p id="profStats"></p>
+  <div class="row">
+    <label class="big blue fileBtn"><canvas class="icon" data-icon="cherry" width="192" height="192"></canvas>PROFILE PIC<input id="pfpFile" type="file" accept="image/*,.gif" hidden></label>
+    <label class="big orange fileBtn"><canvas class="icon" data-icon="castle" width="192" height="192"></canvas>BANNER<input id="bannerFile" type="file" accept="image/*,.gif" hidden></label>
+  </div>
+  <p class="controls">Pick a fighter model as your picture, or upload any image/GIF from your gallery.</p>
+  <div id="pfpChoices"></div>
+  <label class="mainLabel">MAIN FIGHTER <select id="mainSelect"></select></label>
+  <div class="row">
+    <button id="saveProfileBtn" class="big green"><canvas class="icon" data-icon="chest" width="192" height="192"></canvas>SAVE</button>
+    <button id="logoutBtn" class="big red">LOG OUT</button>
+    <button id="closeProfileBtn" class="big blue">BACK</button>
+  </div>
+  <p id="profileStatus"></p>
+ </section>
+
+ <section id="pause" class="panel hidden">
+  <h2>PAUSED</h2>
+  <button id="resumeBtn" class="big green">RESUME</button>
+  <button id="quitBtn" class="big red">QUIT TO MENU</button>
+ </section>
+
+ <section id="victory" class="panel hidden">
+  <h2 id="victoryTitle">VICTORY</h2>
+  <canvas id="victoryCanvas" width="220" height="220"></canvas>
+  <p id="victoryText"></p>
+  <button id="rematchBtn" class="big green">REMATCH</button>
+  <button id="menuBtn" class="big blue">MAIN MENU</button>
+ </section>
+
+ <div id="touch" class="hidden">
+  <div id="stick"><div id="knob"></div></div>
+  <div id="buttons">
+    <button id="ultBtn" class="tbtn ultBtn">ULT</button>
+    <button id="dashBtn" class="tbtn small">DASH</button>
+    <button id="ablBtn" class="tbtn">ABL</button>
+    <button id="atkBtn" class="tbtn main">ATK</button>
+  </div>
+ </div>
+</div>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="game.js"></script>
+</body></html>

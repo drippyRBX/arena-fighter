@@ -1,0 +1,178 @@
+# AREAS OF DOOM
+
+Small, clean 1v1 arena fighter — AREAS OF DOOM. Canvas 960x540, fixed-step 60Hz sim, no framework.
+Real sprite-sheet models (Style C) reused from Anime Pixel Dungeon assets, packed
+into two small atlases in `assets/` (fighters 480KB, decor 148KB). No emoji objects.
+
+## Play
+- Pick 1 of 6 fighters: Sun God, Fox Sage, Death, Krampus, Swordsman, Flame Cook.
+  Signature looks stay recognizable with small original tweaks to names/colors/details.
+- **FIGHT CPU** — solo vs AI, works fully offline.
+- **CREATE ROOM / JOIN** — online 1v1 with a 5-letter room code.
+- **Accounts** — username + password (synthetic `@areasofdoom.game` email, stays
+  logged in). Guest play always allowed. Profile picture + banner upload from
+  the phone gallery (any image; GIFs stay animated up to 750KB, photos are
+  cropped/compressed), or pick a fighter model. Wins/losses/main fighter saved
+  and shown on the menu, in the online lobby, and next to HP bars.
+- Best of 3 rounds, 60s timer, HP bars, KO, victory screen, rematch (CPU).
+
+## Controls
+- Phone: left virtual joystick (up = jump, down = block), ATK / ABL / DASH / ULT buttons.
+- PC: WASD or arrows, J attack, K ability (projectile), L/Shift dash, S/down block, U ultimate.
+- **ULT meter** fills when you deal or take damage. At 100% the ULT button glows:
+  tap it for a ~1.5s cutscene (big pose + move name), huge special-move damage,
+  screen shake, and an 8s transformation (aura, bigger sprite, +speed/+damage).
+
+## Online (Firebase Firestore, host-authoritative)
+Reuses Firebase project `anime-pixel-dungeon-b5a49`, collection `arenaRooms`.
+Host simulates the match; guest sends inputs (~12/s), host sends snapshots (~12/s).
+Accounts use Email/Password auth (must be enabled in Firebase Auth) with
+synthetic `@areasofdoom.game` emails — no real inbox, so no email reset.
+Profiles live in Firestore `arenaPlayers/{uid}`; username claims in
+`arenaUsernames/{name}`. Guests use anonymous auth for rooms if available.
+
+**Required Firestore rules** (add to the project's rules, then Publish):
+```
+match /arenaRooms/{code} {
+  allow read, create, update: if true;
+  allow delete: if false;
+}
+match /arenaPlayers/{uid} {
+  allow read: if true;
+  allow create, update: if request.auth != null && request.auth.uid == uid;
+  allow delete: if false;
+}
+match /arenaUsernames/{name} {
+  allow read: if true;
+  allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
+  allow update, delete: if false;
+}
+```
+Tighten later (e.g. `if request.auth != null` with Anonymous sign-in enabled).
+Until rules allow it, room create/join will show a clear error; CPU mode is unaffected.
+Note: the authorized-domains list in Firebase Auth may need the deploy domain added
+if anonymous auth is used.
+
+## Deploy
+Static site — upload the whole folder to GitHub Pages (new repo, e.g. `arena-fighter`)
+or any static host. No build step. Give Rizz a fresh `?v=N` link after deploys.
+
+## Test
+`node test/game.test.mjs` — movement, hitboxes, ability projectile, block, KO/rounds,
+room codes, CPU input, snapshot roundtrip, ult meter/cutscene/transformation,
+account username/email/credential validation.
+
+## Known limits (honest)
+- Online sync is ~12 updates/s with no interpolation on the guest yet — playable,
+  but guest view will feel steppier than host. Not yet tested with two real devices.
+- Attack/ability timing uses setTimeout delays inside the sim (host-side only).
+- No sound yet. No character balance pass beyond basic stat differences.
+
+## Clean HD rebuild (Dec 20, 2026)
+- New clean HD 2D anime fighters (NOT pixelated, smooth rendering):
+  Sun God, Fox Sage, Death, Swordsman — 8 frames each
+  (idle/run/jump/punch/kick/ability/hurt/victory) sliced/chroma-keyed from
+  green-screen sheets into `assets/fighters-hd.webp` (320px cells, 1.2MB).
+- **Krampus + Flame Cook HD sheets PENDING** (image generation limit) —
+  they still use old small art, flagged "HD art pending" in-game.
+- Movement: run pose + bob, jump frame, dash, punch→kick attack frames,
+  ability frame, hurt/victory, facing flip, idle breathing bob.
+- **Ult cinematic (no slide-in portrait):** charge zoom on attacker →
+  full-screen action scene (Sun God uses approved punch-down cinematic art
+- Ult cinematic is fully animated: the fighter leaps/rises, winds up, dives onto the opponent (Sun God sky punch-down, Fox Sage dash barrage, Death scythe dive, Swordsman spinning slash rush, Krampus sack slam, Flame Cook dive kick), camera zooms/pans following, speed lines, afterimages, impact shockwave/debris, then lands and transforms. No static picture overlay.
+- Canvas is responsive letterboxed (uniform scale, internal resolution matches display x DPR): arena/characters never stretched or smushed in portrait or landscape.
+  impact flash, shockwave rings, debris, opponent hurt frame, move banner.
+  Then 8s transformation.
+- Playable movement sample: `areas-of-doom-movement-sample.html`
+  (standalone, joystick + WASD, 4 HD fighters, dummy, ult starts full).
+
+## Unlocks — NO summoning
+- Sun God free (+300 starter gems). Fox Sage 500 gems, Swordsman 800,
+  Flame Cook 1,200. Death + Krampus are hard quest-line unlocks
+  (Death: 10 wins + 5 ults; Krampus: 15 wins + 3,000 damage).
+- Earn gems: win +150, loss +40, daily +100, quests (wins/damage/ults/
+  matches) claimable in QUESTS. Progress saves locally for guests and to
+  the account profile when logged in.
+
+## Codes + Owner
+- CODES: redeem codes for gems and/or character unlock. Codes stored only
+  as SHA-256 hashes in Firestore `arenaCodes/{hash}` with max uses + expiry;
+  each player can redeem a code once (tracked in profile).
+- Owner: username **rizz** claims `arenaMeta/owner` on first login
+  (first-claim wins). Owner sees OWNER panel: create any code, any gems /
+  character reward, max uses, expiry days. Random code if left blank.
+
+**Extra Firestore rules needed:**
+```
+match /arenaCodes/{hash} {
+  allow read, update: if true;
+  allow create: if request.auth != null;
+  allow delete: if false;
+}
+match /arenaMeta/{doc} {
+  allow read: if true;
+  allow create: if request.auth != null;
+  allow update, delete: if false;
+}
+```
+Honest limit: without a server, code creation/owner checks are client-side —
+rules above let any signed-in user create a code doc if they know the API.
+Tighten `arenaCodes` create + `arenaMeta` to the Owner uid once claimed:
+`allow create: if request.auth != null && request.auth.uid == "<owner-uid>";`
+
+## Bug audit (Dec 20)
+Fixed: green-key color overflow, neighbor-frame fragments, attack landing
+during pause/after KO, room-code collision overwrite, guest snapshot missing
+animation state, match rewards double-count, locked fighter selectable,
+pixelated rendering everywhere. Tests: 38 pass. All `$("id")` refs exist,
+zero emoji, local HTTP 200 for all files. Not phone/two-device tested yet.
+
+## Big polish (Dec 20, 2026) — maps, matchmaking, DOOM RATING
+- **Bigger landscape arena:** world expanded 960x540 → **1280x720** (uniform
+  letterbox, never smushed). Fighters/hitboxes/physics/ult paths scaled up.
+- **6 maps** (real generated HD stage art, `assets/maps/*.webp`, ~1.1MB total):
+  Sky Islands, Volcanic Doom, Cherry Shrine, Frozen Aurora,
+  Desert Colosseum, Neon Rooftop. Map select on menu (CPU + room host pick),
+  random map in matchmaking, parallax drift + ambient motes, per-map floor.
+- **Animation polish (hide the moving pictures):** frame crossfade between
+  poses, eased run/dash/hurt lean, idle breathing, jump stretch, landing
+  squash + dust, afterimage trails on dash/ult/fast motion, guest snapshot
+  interpolation toward host state.
+- **Matchmaking:** MATCHMAKE button → Firestore `arenaQueue`, nearest
+  DOOM RATING (window starts ±150, widens the longer you wait), transaction
+  claim so two players can't grab the same opponent, auto-created room,
+  random map, cancel button, 45s timeout → prompt to fight CPU. Guests and
+  accounts both queue.
+- **DOOM RATING:** chess-style elo, **starts at 1200**, K=32, online matches
+  only (CPU doesn't move it). Tiers: Rookie/Bronze/Silver (1200)/Gold/
+  Platinum/Diamond/Grand Doom/DOOM GOD. Shown on menu, profile, victory
+  screen (+/- delta), and LEADERBOARD (top 20 from `arenaPlayers`).
+  Saved locally for guests, to account profile when logged in.
+  Honest limit: rating is client-reported (no server) — fine for friends,
+  not cheat-proof.
+
+**Extra Firestore rules needed:**
+```
+match /arenaQueue/{uid} {
+  allow read: if true;
+  allow create, update, delete: if request.auth != null;
+}
+```
+(Leaderboard reads `arenaPlayers`, already allowed. Rating field rides in
+the existing profile doc — no new rule.)
+
+## Deploy file list (publish)
+- `index.html`, `game.js`, `style.css`, `README.md`
+- `assets/fighters-hd.webp`, `assets/decor.webp`
+- `assets/maps/sky-islands.webp`, `assets/maps/volcanic-doom.webp`,
+  `assets/maps/cherry-shrine.webp`, `assets/maps/frozen-aurora.webp`,
+  `assets/maps/desert-colosseum.webp`, `assets/maps/neon-rooftop.webp`
+- Publish ALL Firestore rules blocks in this README (rooms, players,
+  usernames, codes, meta, queue) in project `anime-pixel-dungeon-b5a49`.
+- Not needed for deploy: `areas-of-doom-sample.html`,
+  `areas-of-doom-movement-sample.html`, `assets/fighters.webp`,
+  `assets/ult-sungod.webp`, `test/`.
+
+Tests: `node test/game.test.mjs` — **88 pass, 0 fail** (adds maps, rating
+math/tiers, matchmaking window, smooth-pose lean/squash). All `$("id")`
+refs exist, zero emoji. Not phone/two-device tested yet.
