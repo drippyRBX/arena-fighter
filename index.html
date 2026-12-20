@@ -1,269 +1,29 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>AREAS OF DOOM</title>
-<link rel="stylesheet" href="style.css">
-<link rel="preload" as="image" href="assets/fighters-hd.webp">
-<link rel="preload" as="image" href="assets/decor.webp">
-</head><body>
-<div id="app">
- <canvas id="game" width="1280" height="720"></canvas>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>AREAS OF DOOM — Smash Fighter</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<canvas id="game" width="1280" height="720"></canvas>
+<div id="loading" class="overlay show"><div class="loadCard"><div class="logo">AREAS<br><span>OF DOOM</span></div><div class="tag">SMASH FIGHTER</div><canvas id="loadModels" width="760" height="220"></canvas><div class="bar"><i id="loadBar"></i></div><div id="loadText">Loading fighters...</div><button id="tapEnter" class="bigBtn hidden">TAP TO ENTER</button></div></div>
 
- <div id="hud" class="hidden">
-  <div class="fighterHud left"><div class="nameRow"><img id="pfp1" class="hudPfp" alt=""><div id="name1" class="fname">P1</div></div><div class="hpwrap"><div id="hp1" class="hp"></div></div><div class="ultwrap"><div id="ult1" class="ult"></div><span>ULT</span></div><div id="wins1" class="wins"></div></div>
-  <div id="timer">60</div>
-  <div class="fighterHud right"><div class="nameRow rightRow"><div id="name2" class="fname">P2</div><img id="pfp2" class="hudPfp" alt=""></div><div class="hpwrap"><div id="hp2" class="hp"></div></div><div class="ultwrap"><div id="ult2" class="ult"></div><span>ULT</span></div><div id="wins2" class="wins"></div></div>
-  <button id="pauseBtn" aria-label="Pause">II</button>
- </div>
- <div id="banner" class="hidden"></div>
- <div id="combo" class="hidden"></div>
+<section id="loginScreen" class="overlay"><div class="panel loginPanel"><h1>AREAS OF DOOM</h1><p>Log in, create an account, or play as guest.</p><input id="loginName" placeholder="Username" autocomplete="username"><input id="loginPass" type="password" placeholder="Password" autocomplete="current-password"><div class="row"><button id="btnLogin" class="primary">LOG IN</button><button id="btnCreate">CREATE ACCOUNT</button><button id="btnGuest">GUEST</button></div><div id="loginMsg" class="msg"></div></div></section>
 
- <section id="menu" class="panel menuStage" aria-label="Main menu">
-  <div id="portraitHint"><span>Rotate for the full arena menu</span><button id="portraitRotateBtn" class="smallBtn green">ROTATE</button></div>
-  <div class="menuShade" aria-hidden="true"></div>
+<main id="menu" class="overlay">
+ <header id="profileCard"><div id="bannerBox"></div><img id="pfpImg" alt=""><canvas id="pfpCanvas" width="72" height="72"></canvas><div><b id="profileName">Guest</b><div id="profileMeta">Lv 1 · DOOM RATING 1200</div><div id="profileGems">300 gems</div></div><button id="btnProfile">PROFILE</button></header>
+ <div id="homeTitle">AREAS OF DOOM</div>
+ <nav id="homeNav"><button data-screen="play" class="playBtn">PLAY</button><button data-screen="fighters">FIGHTERS</button><button data-screen="maps">MAPS</button><button data-screen="shop">SHOP</button><button data-screen="social">SOCIAL</button><button data-screen="more">MORE</button></nav>
+ <div id="heroInfo"></div>
+</main>
 
-  <div id="profileCard">
-    <img id="menuBanner" alt="">
-    <div id="profileRow">
-      <img id="menuPfp" alt="">
-      <div id="profileInfo"><b id="profileName">Guest</b><span id="profileStats">Play as guest, or log in to save your record.</span></div>
-    </div>
-    <div id="gemBar">
-      <span class="currency"><canvas class="icon" data-icon="star" width="192" height="192"></canvas><b id="gemCount">0</b> GEMS</span>
-      <span class="currency ratingCurrency">DOOM <b id="ratingCount">1200 Silver Doom</b></span>
-      <button id="dailyBtn" class="smallBtn green">DAILY +100</button>
-      <button id="accountBtn" class="smallBtn blue"><canvas class="icon" data-icon="heart" width="192" height="192"></canvas>LOG IN</button>
-      <button id="profileBtn" class="smallBtn orange hidden"><canvas class="icon" data-icon="star" width="192" height="192"></canvas>PROFILE</button>
-    </div>
-  </div>
+<section id="screen" class="overlay"><div class="panel wide"><div class="screenHead"><button id="btnBack">BACK</button><h2 id="screenTitle">PLAY</h2><button id="btnRotate2">ROTATE</button></div><div id="screenBody"></div></div></section>
 
-  <header class="menuTitle">
-    <h1>AREAS OF DOOM</h1>
-    <p class="tag">1v1 · BEST OF 3 · ULTIMATE CUTSCENES</p>
-  </header>
-
-  <nav class="sideRail" aria-label="Menu">
-    <button id="chatBtn" class="railBtn blue"><canvas class="icon" data-icon="lantern" width="192" height="192"></canvas><span>CHAT</span></button>
-    <button id="dmBtn" class="railBtn orange"><canvas class="icon" data-icon="chest" width="192" height="192"></canvas><span>DMs</span></button>
-    <button id="codesBtn" class="railBtn orange"><canvas class="icon" data-icon="target" width="192" height="192"></canvas><span>CODES</span></button>
-    <button id="questsBtn" class="railBtn blue"><canvas class="icon" data-icon="star" width="192" height="192"></canvas><span>QUESTS</span></button>
-    <button id="boardBtn" class="railBtn blue"><canvas class="icon" data-icon="arena" width="192" height="192"></canvas><span>RANKING</span></button>
-    <button id="ownerBtn" class="railBtn red hidden"><canvas class="icon" data-icon="castle" width="192" height="192"></canvas><span>OWNER</span></button>
-    <button id="adminBtn" class="railBtn red hidden"><canvas class="icon" data-icon="swords" width="192" height="192"></canvas><span>ADMIN</span></button>
-    <button id="helpBtn" class="railBtn blue"><canvas class="icon" data-icon="cherry" width="192" height="192"></canvas><span>HELP</span></button>
-    <button id="rotateBtn" class="railBtn blue"><canvas class="icon" data-icon="moon" width="192" height="192"></canvas><span>ROTATE</span></button>
-    <button id="flipBtn" class="railBtn orange"><canvas class="icon" data-icon="target" width="192" height="192"></canvas><span>FLIP CONTROLS: OFF</span></button>
-  </nav>
-
-  <div class="heroInfo" aria-live="polite">
-    <span class="heroKicker">SELECTED FIGHTER</span>
-    <b id="selectedFighterName">Sun God</b>
-    <span id="selectedFighterDesc">White cloud hair · giant fist</span>
-    <span id="selectedMapName">Map: Sky Islands</span>
-    <p id="status">Pick your fighter. No summoning — unlock fighters with gems or quest lines.</p>
-  </div>
-
-  <aside class="playPanel" aria-label="Play">
-    <button id="matchBtn" class="big red playMain"><canvas class="icon" data-icon="swords" width="192" height="192"></canvas>MATCHMAKE</button>
-    <button id="cancelMatchBtn" class="big orange playMain hidden">CANCEL SEARCH</button>
-    <button id="cpuBtn" class="big green"><canvas class="icon" data-icon="swords" width="192" height="192"></canvas>FIGHT CPU</button>
-    <div class="difficultyBox">
-      <span>BOT DIFFICULTY</span>
-      <div id="diffRow">
-        <button class="smallBtn green diffBtn" data-diff="easy">EASY</button>
-        <button class="smallBtn blue diffBtn" data-diff="medium">MEDIUM</button>
-        <button class="smallBtn orange diffBtn" data-diff="hard">HARD</button>
-        <button class="smallBtn red diffBtn" data-diff="nightmare">NIGHTMARE</button>
-      </div>
-    </div>
-    <button id="createBtn" class="big blue"><canvas class="icon" data-icon="castle" width="192" height="192"></canvas>CREATE ROOM</button>
-    <div class="joinRow">
-      <input id="roomInput" maxlength="5" placeholder="ROOM CODE" autocomplete="off" aria-label="Room code">
-      <button id="joinBtn" class="big orange"><canvas class="icon" data-icon="target" width="192" height="192"></canvas>JOIN</button>
-    </div>
-    <p class="controls">Joystick + ATK / ABL / DASH / ULT<br>PC: WASD · J / K / L / U</p>
-  </aside>
-
-  <div id="roomShare" class="hidden">
-    <p class="tag">YOUR ROOM CODE — send it to your friend</p>
-    <div id="roomCodeBig">-----</div>
-    <div class="row">
-      <button id="copyRoomBtn" class="big green">COPY CODE</button>
-      <button id="shareRoomBtn" class="big blue">SHARE</button>
-    </div>
-    <p id="shareStatus"></p>
-  </div>
-
-  <div class="bottomDock">
-    <div class="dockGroup fighterDock">
-      <span class="dockLabel">FIGHTER</span>
-      <div id="charGrid"></div>
-    </div>
-    <div class="dockGroup mapDock">
-      <span class="dockLabel">MAP</span>
-      <div id="mapGrid"></div>
-    </div>
-  </div>
- </section>
-
- <section id="help" class="panel hidden">
-  <h2>HELP / TECHS</h2>
-  <div class="msgList helpText">
-    <p><b>Controls:</b> Phone joystick + ATK / ABL / DASH / ULT. PC WASD/arrows, J attack, K ability, L dash, U ultimate, S/down block, W/up jump.</p>
-    <p><b>Dash-Cancel:</b> tap DASH during your attack or ability to cancel the animation and dash away (or through them). Great for escaping and mix-ups.</p>
-    <p><b>Air Dash:</b> dash once in mid-air every jump. Change direction in the air to dodge or chase.</p>
-    <p><b>Parry:</b> tap BLOCK right as a hit lands (not holding it). A perfect parry takes zero damage, staggers the attacker, and fills your ULT meter.</p>
-    <p><b>Combos:</b> land hits back-to-back to build your combo counter. Bigger combos, bigger style. Getting hit or waiting too long resets it.</p>
-    <p><b>Wall Bounce:</b> knock your opponent into the arena edge hard and they bounce back for bonus damage — chase them for a combo.</p>
-    <p><b>Ultimate:</b> fill the ULT meter by dealing and taking damage, then press ULT for the cinematic and transformation.</p>
-    <p><b>Bots:</b> Easy / Medium / Hard / Nightmare — Nightmare bots react fast, parry, dash-cancel and hit harder.</p>
-    <p><b>Rooms:</b> CREATE ROOM, then COPY or SHARE the code. Friends enter it under JOIN, or open your shared link.</p>
-  </div>
-  <button id="closeHelpBtn" class="big blue">BACK</button>
- </section>
- <section id="quests" class="panel hidden">
-  <h2>QUESTS</h2><p class="tag">Earn gems. Hard fighters unlock from quest lines.</p>
-  <div id="questList"></div>
-  <button id="closeQuestsBtn" class="big blue">BACK</button><p id="questStatus"></p>
- </section>
- <section id="codes" class="panel hidden">
-  <h2>REDEEM CODE</h2><p class="tag">Enter a code for gems or a character unlock.</p>
-  <input id="codeInput" maxlength="32" placeholder="CODE" autocomplete="off">
-  <button id="redeemBtn" class="big green">REDEEM</button>
-  <button id="closeCodesBtn" class="big blue">BACK</button><p id="codeStatus"></p>
- </section>
- <section id="chat" class="panel hidden">
-  <h2>GLOBAL CHAT</h2><p class="tag">Tap a name to DM or block. Staff can delete messages.</p>
-  <div id="chatList" class="msgList"></div>
-  <div class="row"><input id="chatInput" maxlength="240" placeholder="Message (log in to chat)"><button id="chatSendBtn" class="big green">SEND</button></div>
-  <button id="closeChatBtn" class="big blue">BACK</button><p id="chatStatus"></p>
- </section>
- <section id="dms" class="panel hidden">
-  <h2>DIRECT MESSAGES</h2><p class="tag">Private. Staff and Owner cannot read your DMs.</p>
-  <div id="dmThreads" class="msgList"></div>
-  <h3 id="dmTitle"></h3>
-  <div id="dmList" class="msgList"></div>
-  <div class="row"><input id="dmInput" maxlength="240" placeholder="Private message"><button id="dmSendBtn" class="big green">SEND</button></div>
-  <div class="row"><button id="dmBlockBtn" class="smallBtn red hidden">BLOCK</button>
-  <button id="closeDmsBtn" class="big blue">BACK</button></div><p id="dmStatus"></p>
- </section>
- <section id="owner" class="panel hidden">
-  <h2 id="staffTitle">OWNER MENU</h2>
-  <div id="codeMaker">
-  <p class="tag">Create any code with any reward. Codes are stored hashed.</p>
-  <input id="ownCode" maxlength="32" placeholder="CODE (blank = random)" autocomplete="off">
-  <input id="ownGems" type="number" min="0" max="1000000" placeholder="GEMS">
-  <label class="mainLabel">CHARACTER UNLOCK <select id="ownUnlock"><option value="">None</option></select></label>
-  <input id="ownUses" type="number" min="1" max="100000" placeholder="MAX USES">
-  <input id="ownDays" type="number" min="0" max="3650" placeholder="EXPIRES IN DAYS (0 = never)">
-  <button id="createCodeBtn" class="big green">CREATE CODE</button>
-  </div>
-  <p class="tag">ALL PLAYERS — grant, ban, mute<span id="promoteHint">, promote admins</span></p>
-  <div id="playerList" class="msgList"></div>
-  <div id="staffActions" class="hidden">
-    <p class="tag" id="staffTarget"></p>
-    <div class="row"><input id="grantGems" type="number" min="0" placeholder="GEMS TO GRANT">
-    <button id="grantGemsBtn" class="smallBtn green">GRANT GEMS</button></div>
-    <div class="row"><select id="grantChar"></select>
-    <button id="grantCharBtn" class="smallBtn green">GRANT CHARACTER</button></div>
-    <div class="row"><select id="banDur"><option value="3600000">Ban 1 hour</option><option value="86400000">Ban 1 day</option><option value="604800000">Ban 7 days</option><option value="0">Ban forever</option></select>
-    <input id="banReason" maxlength="80" placeholder="Reason"></div>
-    <div class="row">
-      <button id="banBtn" class="smallBtn red">BAN</button>
-      <button id="unbanBtn" class="smallBtn blue">UNBAN</button>
-      <button id="muteBtn" class="smallBtn orange">MUTE 1H</button>
-      <button id="unmuteBtn" class="smallBtn blue">UNMUTE</button>
-      <button id="promoteBtn" class="smallBtn green hidden">MAKE ADMIN</button>
-      <button id="demoteBtn" class="smallBtn orange hidden">REMOVE ADMIN</button>
-    </div>
-  </div>
-  <button id="closeOwnerBtn" class="big blue">BACK</button><p id="ownerStatus"></p>
- </section>
- <section id="board" class="panel hidden">
-  <h2>DOOM RATING</h2><p class="tag">Top ranked fighters. Rating starts at 1200, win online matches to climb.</p>
-  <div id="boardList"></div>
-  <button id="closeBoardBtn" class="big blue">BACK</button>
- </section>
- <section id="auth" class="panel hidden">
-  <h2>ACCOUNT</h2>
-  <p class="tag">Save your wins, profile picture and banner.</p>
-  <input id="authUser" maxlength="16" placeholder="USERNAME" autocomplete="username">
-  <input id="authPass" type="password" maxlength="64" placeholder="PASSWORD (6+)" autocomplete="current-password">
-  <div class="row">
-    <button id="loginBtn" class="big green"><canvas class="icon" data-icon="heart" width="192" height="192"></canvas>LOG IN</button>
-    <button id="createAcctBtn" class="big blue"><canvas class="icon" data-icon="star" width="192" height="192"></canvas>CREATE</button>
-  </div>
-  <button id="guestBtn" class="big orange">PLAY AS GUEST</button>
-  <p id="authStatus"></p>
- </section>
-
- <section id="profile" class="panel hidden">
-  <h2>PROFILE</h2>
-  <div id="profilePreview">
-    <img id="profBanner" alt="">
-    <img id="profPfp" alt="">
-  </div>
-  <p id="profName" class="tag"></p>
-  <p id="profStats"></p>
-  <div class="row">
-    <label class="big blue fileBtn"><canvas class="icon" data-icon="cherry" width="192" height="192"></canvas>PROFILE PIC<input id="pfpFile" type="file" accept="image/*,.gif" hidden></label>
-    <label class="big orange fileBtn"><canvas class="icon" data-icon="castle" width="192" height="192"></canvas>BANNER<input id="bannerFile" type="file" accept="image/*,.gif" hidden></label>
-  </div>
-  <p class="controls">Pick a fighter model as your picture, or upload any image/GIF from your gallery.</p>
-  <div id="pfpChoices"></div>
-  <label class="mainLabel">MAIN FIGHTER <select id="mainSelect"></select></label>
-  <div class="row">
-    <button id="saveProfileBtn" class="big green"><canvas class="icon" data-icon="chest" width="192" height="192"></canvas>SAVE</button>
-    <button id="logoutBtn" class="big red">LOG OUT</button>
-    <button id="closeProfileBtn" class="big blue">BACK</button>
-  </div>
-  <p id="profileStatus"></p>
- </section>
-
- <section id="pause" class="panel hidden">
-  <h2>PAUSED</h2>
-  <button id="resumeBtn" class="big green">RESUME</button>
-  <button id="helpPauseBtn" class="smallBtn blue">HELP / TECHS</button>
-  <div class="row">
-    <button id="rotatePauseBtn" class="smallBtn blue"><canvas class="icon" data-icon="moon" width="192" height="192"></canvas>ROTATE SCREEN</button>
-    <button id="flipPauseBtn" class="smallBtn orange"><canvas class="icon" data-icon="target" width="192" height="192"></canvas>FLIP CONTROLS: OFF</button>
-  </div>
-  <button id="quitBtn" class="big red">QUIT TO MENU</button>
- </section>
-
- <div id="rotatePrompt" class="hidden" role="dialog" aria-label="Rotate your phone">
-  <div class="rotateCard">
-    <canvas class="icon rotateIcon" data-icon="arena" width="192" height="192"></canvas>
-    <div class="phoneModel" aria-hidden="true"><div class="phoneScreen"></div></div>
-    <h2>Turn your phone sideways</h2>
-    <p>Landscape gives you a bigger arena and easier controls. Portrait still works if you prefer it.</p>
-    <div class="row">
-      <button id="rotateNowBtn" class="big green">ROTATE NOW</button>
-      <button id="rotateDismissBtn" class="big blue">PLAY ANYWAY</button>
-    </div>
-  </div>
- </div>
-
- <section id="victory" class="panel hidden">
-  <h2 id="victoryTitle">VICTORY</h2>
-  <canvas id="victoryCanvas" width="220" height="220"></canvas>
-  <p id="victoryText"></p>
-  <button id="rematchBtn" class="big green">REMATCH</button>
-  <button id="menuBtn" class="big blue">MAIN MENU</button>
- </section>
-
- <div id="touch" class="hidden">
-  <div id="stick"><div id="knob"></div></div>
-  <div id="buttons">
-    <button id="ultBtn" class="tbtn ultBtn">ULT</button>
-    <button id="dashBtn" class="tbtn small">DASH</button>
-    <button id="ablBtn" class="tbtn">ABL</button>
-    <button id="atkBtn" class="tbtn main">ATK</button>
-  </div>
- </div>
+<div id="hud" class="hidden">
+ <div id="hudTop"><div id="p1Card" class="hudCard"></div><div id="timer">3:00</div><div id="p2Card" class="hudCard"></div></div>
+ <div id="announce"></div><div id="combo"></div>
+ <div id="touch"><div id="joy"><i id="joyKnob"></i></div><div id="buttons"><button data-btn="jump">JUMP</button><button data-btn="attack" class="atk">ATK</button><button data-btn="ability">POWER</button><button data-btn="shield">SHIELD</button><button data-btn="dodge">DODGE</button><button data-btn="ult" class="ult">ULT</button></div></div>
+ <button id="btnPause">II</button>
 </div>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="game.js"></script>
-</body></html>
+
+<div id="pause" class="overlay"><div class="panel"><h2>PAUSED</h2><button id="btnResume" class="primary">RESUME</button><button id="btnQuit">QUIT MATCH</button><button id="btnRotate">ROTATE SCREEN</button><button id="btnFlip">FLIP CONTROLS</button></div></div>
+<div id="result" class="overlay"><div class="panel"><h2 id="resultTitle">VICTORY</h2><canvas id="resultCanvas" width="520" height="300"></canvas><div id="resultBody"></div><button id="btnRematch" class="primary">REMATCH</button><button id="btnResultMenu">MENU</button></div></div>
+<div id="profilePop" class="overlay"><div class="panel"><div id="profilePopBody"></div><button id="btnCloseProfile">CLOSE</button></div></div>
+<div id="staffPanel" class="hidden"><div id="staffHead"><b id="staffTitle">OWNER PANEL</b><span><button id="staffMin">–</button></span></div><div id="staffBody"></div></div>
+<div id="toast"></div>
+<script src="logic.js"></script><script src="game.js"></script></body></html>
