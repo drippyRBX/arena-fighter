@@ -120,3 +120,118 @@ body.flipped-controls #touch{flex-direction:row-reverse}
 #roomCodeBig{font-family:"Courier New",monospace;font-size:clamp(44px,12vw,72px);font-weight:900;letter-spacing:12px;color:#ffd83d;text-shadow:4px 4px 0 #b33,7px 7px 0 #000}
 #combo{position:absolute;top:18%;right:5%;z-index:6;font-family:"Courier New",monospace;font-size:clamp(30px,7vw,54px);font-weight:900;color:#ffd83d;text-shadow:3px 3px 0 #b33,6px 6px 0 #000;pointer-events:none;transform:rotate(-4deg)}
 .helpText p{line-height:1.5;margin:10px 4px}
+
+/* AREAS OF DOOM v3 — landscape arena main menu (16:9 stage, never a portrait stack) */
+#menu.menuStage{
+  container-type:size;
+  width:min(100vw,177.78dvh);height:min(100dvh,56.25vw);aspect-ratio:16/9;
+  max-height:none;overflow:visible;padding:0;text-align:left;
+  background:transparent;border:0;box-shadow:none;border-radius:0;
+  animation:menuIn .45s cubic-bezier(.2,.9,.25,1) both;
+}
+@keyframes menuIn{from{opacity:0;transform:scale(1.025)}to{opacity:1;transform:scale(1)}}
+#menu .menuShade{position:absolute;inset:0;pointer-events:none;border-radius:0;
+  background:
+    linear-gradient(90deg,rgba(5,8,24,.72),rgba(5,8,24,.12) 24%,rgba(5,8,24,0) 46%,rgba(5,8,24,.16) 68%,rgba(5,8,24,.68)),
+    linear-gradient(180deg,rgba(5,8,24,.62),rgba(5,8,24,0) 25%,rgba(5,8,24,0) 62%,rgba(5,8,24,.78));}
+#menu button{transition:transform .16s ease,filter .16s ease,box-shadow .16s ease,outline-color .16s ease}
+#menu button:hover{filter:brightness(1.13);transform:translateY(-2px)}
+#menu button:active{transform:translateY(2px) scale(.985)}
+#menu .icon{width:2.35cqw;height:2.35cqw;margin-right:.55cqw;vertical-align:middle}
+
+/* Profile — top-left over the stage */
+#menu #profileCard{position:absolute;left:1.4%;top:2.2%;width:28.5%;height:19.2%;margin:0;
+  border:.28cqw solid rgba(0,0,0,.9);border-radius:1.1cqw;background:rgba(10,14,32,.78);
+  box-shadow:0 .7cqw 1.8cqw rgba(0,0,0,.45);backdrop-filter:blur(5px)}
+#menu #menuBanner{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.52}
+#menu #profileRow{position:relative;display:flex;gap:.8cqw;align-items:center;padding:.75cqw .85cqw .35cqw;background:linear-gradient(180deg,rgba(8,11,28,.18),rgba(8,11,28,.82))}
+#menu #menuPfp{width:4.7cqw;height:4.7cqw;margin:0;border:.28cqw solid #ffd83d;border-radius:.8cqw;flex:none}
+#menu #profileInfo{min-width:0;flex:1}
+#menu #profileName{font-size:1.75cqw;line-height:1.05;text-shadow:.18cqw .18cqw 0 #000}
+#menu #profileStats{display:block;font-size:.92cqw;line-height:1.25;opacity:.94;text-shadow:.12cqw .12cqw 0 #000}
+#menu #gemBar{position:relative;display:flex;align-items:center;gap:.35cqw .45cqw;flex-wrap:wrap;margin:0;padding:.35cqw .7cqw .65cqw;
+  background:rgba(8,11,28,.88);font-size:1.02cqw;white-space:nowrap}
+#menu .currency{display:inline-flex;align-items:center;gap:.25cqw}
+#menu .currency .icon{width:1.7cqw;height:1.7cqw;margin:0}
+#menu #gemBar .smallBtn{min-height:0;padding:.48cqw .62cqw;font-size:.92cqw;border-width:.22cqw;border-radius:.55cqw;box-shadow:0 .32cqw 0 #000}
+#menu #gemBar .smallBtn .icon{width:1.45cqw;height:1.45cqw;margin-right:.25cqw}
+
+/* Title — top center */
+#menu .menuTitle{position:absolute;left:32%;right:29%;top:2.4%;text-align:center;pointer-events:none}
+#menu .menuTitle h1{font-size:4.15cqw;line-height:.95;letter-spacing:.12cqw;white-space:nowrap;
+  text-shadow:.32cqw .32cqw 0 #b33,.62cqw .62cqw 0 rgba(0,0,0,.85)}
+#menu .menuTitle .tag{margin:.45cqw 0 0;font-size:1.02cqw;letter-spacing:.22cqw;text-shadow:.16cqw .16cqw 0 #000}
+
+/* Secondary rail — left column */
+#menu .sideRail{position:absolute;left:1.4%;top:22.6%;bottom:21.2%;width:11.2%;display:flex;flex-direction:column;gap:.42cqw}
+#menu .railBtn{flex:1;min-height:0;display:flex;align-items:center;gap:.45cqw;padding:.3cqw .55cqw;color:#fff;
+  font-size:1.02cqw;line-height:1.05;text-align:left;border-width:.24cqw;border-radius:.75cqw;box-shadow:0 .38cqw 0 rgba(0,0,0,.9)}
+#menu .railBtn .icon{width:2.05cqw;height:2.05cqw;margin:0;flex:none}
+#menu .railBtn span{min-width:0;overflow-wrap:anywhere}
+
+/* Selected fighter info — center, clear of the hero model */
+#menu .heroInfo{position:absolute;left:15.2%;bottom:21.4%;width:24%;pointer-events:none;text-shadow:.2cqw .2cqw 0 #000}
+#menu .heroKicker{display:block;font-size:.92cqw;font-weight:900;letter-spacing:.24cqw;color:#ffe89a}
+#menu #selectedFighterName{display:block;font-family:"Courier New",monospace;font-size:3.15cqw;line-height:1;color:#fff;
+  text-shadow:.28cqw .28cqw 0 #b33,.52cqw .52cqw 0 rgba(0,0,0,.85)}
+#menu #selectedFighterDesc,#menu #selectedMapName{display:block;margin-top:.3cqw;font-size:1.08cqw;font-weight:800}
+#menu #selectedMapName{color:#bfe9ff}
+#menu #status{min-height:2.3cqw;margin:.55cqw 0 0;font-size:1.02cqw;line-height:1.3;color:#ffe89a}
+
+/* Play panel — right side, big arena-game buttons */
+#menu .playPanel{position:absolute;right:1.4%;top:16.5%;width:25.5%;display:flex;flex-direction:column;gap:.62cqw}
+#menu .playPanel .big{width:100%;min-height:0;padding:1.02cqw 1cqw;font-size:1.72cqw;border-width:.28cqw;border-radius:.9cqw;box-shadow:0 .48cqw 0 rgba(0,0,0,.92)}
+#menu .playPanel .playMain{padding:1.45cqw 1cqw;font-size:2.15cqw;background:linear-gradient(180deg,#ff5b4d,#c81f2e)}
+#menu .difficultyBox{padding:.55cqw .65cqw .65cqw;background:rgba(8,11,28,.76);border:.24cqw solid rgba(0,0,0,.9);border-radius:.85cqw;backdrop-filter:blur(5px)}
+#menu .difficultyBox>span{display:block;margin-bottom:.45cqw;font-size:.92cqw;font-weight:900;letter-spacing:.18cqw;text-align:center}
+#menu #diffRow{display:grid;grid-template-columns:repeat(4,1fr);gap:.38cqw;margin:0}
+#menu .diffBtn{min-height:0;padding:.58cqw .1cqw;font-size:.88cqw;border-width:.2cqw;border-radius:.5cqw;box-shadow:0 .3cqw 0 #000}
+#menu .joinRow{display:flex;gap:.55cqw;margin:0}
+#menu #roomInput{flex:1;min-width:0;width:auto;padding:.65cqw .4cqw;font-size:1.55cqw;letter-spacing:.28cqw;border-width:.26cqw;border-radius:.8cqw}
+#menu #joinBtn{width:38%;flex:none}
+#menu .playPanel .controls{margin:0;font-size:.9cqw;line-height:1.35;text-align:center;text-shadow:.14cqw .14cqw 0 #000}
+
+/* Room share floats over the stage instead of pushing the menu around */
+#menu #roomShare{position:absolute;z-index:8;left:31%;right:31%;top:27%;margin:0;padding:1.2cqw;text-align:center;
+  background:rgba(8,11,28,.94);border:.34cqw solid #ffd83d;border-radius:1.1cqw;box-shadow:0 1cqw 2.4cqw rgba(0,0,0,.6);
+  animation:menuIn .3s ease both}
+#menu #roomShare .tag{font-size:1.05cqw}
+#menu #roomCodeBig{font-size:4.6cqw;letter-spacing:.8cqw}
+#menu #roomShare .big{min-height:0;padding:.85cqw 1.1cqw;font-size:1.35cqw}
+#menu #shareStatus{margin:.4cqw 0 0;font-size:1cqw;font-weight:800}
+
+/* Bottom dock — fighter row + map row */
+#menu .bottomDock{position:absolute;left:1.4%;right:1.4%;bottom:1.6%;height:18.4%;display:flex;gap:.8cqw;
+  padding:.65cqw .75cqw;background:rgba(8,11,28,.72);border:.26cqw solid rgba(0,0,0,.88);border-radius:1.1cqw;
+  box-shadow:0 .7cqw 1.8cqw rgba(0,0,0,.45);backdrop-filter:blur(6px)}
+#menu .dockGroup{display:flex;flex-direction:column;min-width:0}
+#menu .fighterDock{flex:1.45}#menu .mapDock{flex:1.15}
+#menu .dockLabel{font-size:.88cqw;font-weight:900;letter-spacing:.24cqw;color:#ffe89a;margin-bottom:.38cqw}
+#menu #charGrid,#menu #mapGrid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(6,1fr);gap:.48cqw;margin:0}
+#menu .char{position:relative;overflow:hidden;padding:0;border-width:.24cqw;border-radius:.75cqw;background:linear-gradient(180deg,rgba(58,70,120,.88),rgba(20,26,52,.94))}
+#menu .char canvas{position:absolute;left:50%;top:2%;width:auto;height:82%;aspect-ratio:1;transform:translateX(-50%);transition:transform .18s ease}
+#menu .char:hover canvas{transform:translateX(-50%) translateY(-3%) scale(1.06)}
+#menu .char b{position:absolute;left:0;right:0;bottom:3%;font-size:1.02cqw;line-height:1;text-shadow:.14cqw .14cqw 0 #000}
+#menu .char span{display:none}
+#menu .char .lockTag{display:block;position:absolute;left:3%;right:3%;top:3%;font-size:.72cqw;line-height:1.15;color:#ffd83d;text-shadow:.12cqw .12cqw 0 #000}
+#menu .char.sel{outline:.34cqw solid #ffd83d;outline-offset:-.34cqw;background:linear-gradient(180deg,rgba(111,72,190,.92),rgba(42,28,88,.96));transform:translateY(-3%)}
+#menu .mapCard{position:relative;overflow:hidden;padding:0;border-width:.24cqw;border-radius:.75cqw;background:#222b4a}
+#menu .mapCard img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .25s ease}
+#menu .mapCard:hover img{transform:scale(1.08)}
+#menu .mapCard b{position:absolute;left:0;right:0;bottom:0;padding:.32cqw .15cqw;font-size:.82cqw;line-height:1.1;
+  background:linear-gradient(180deg,transparent,rgba(0,0,0,.86));text-shadow:.12cqw .12cqw 0 #000}
+#menu .mapCard.sel{outline:.34cqw solid #ffd83d;outline-offset:-.34cqw;transform:translateY(-3%)}
+
+/* Portrait: keep the same rectangular stage, letterboxed, with a rotate hint above it */
+#portraitHint{display:none}
+@media (orientation:portrait){
+  #portraitHint{position:absolute;left:50%;bottom:calc(100% + 12px);transform:translateX(-50%);z-index:9;
+    display:flex;align-items:center;gap:10px;width:max-content;max-width:94vw;padding:9px 11px;
+    background:rgba(10,14,32,.94);border:3px solid #000;border-radius:12px;box-shadow:5px 5px 0 #000;
+    font-size:14px;font-weight:900;text-align:center}
+  #portraitHint .smallBtn{min-height:42px;padding:8px 13px}
+}
+@media (prefers-reduced-motion:reduce){
+  #menu.menuStage,#menu #roomShare{animation:none}
+  #menu button,#menu .char canvas,#menu .mapCard img{transition:none}
+}

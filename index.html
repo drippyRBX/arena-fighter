@@ -18,34 +18,72 @@
  <div id="banner" class="hidden"></div>
  <div id="combo" class="hidden"></div>
 
- <section id="menu" class="panel">
+ <section id="menu" class="panel menuStage" aria-label="Main menu">
+  <div id="portraitHint"><span>Rotate for the full arena menu</span><button id="portraitRotateBtn" class="smallBtn green">ROTATE</button></div>
+  <div class="menuShade" aria-hidden="true"></div>
+
   <div id="profileCard">
     <img id="menuBanner" alt="">
     <div id="profileRow">
       <img id="menuPfp" alt="">
       <div id="profileInfo"><b id="profileName">Guest</b><span id="profileStats">Play as guest, or log in to save your record.</span></div>
+    </div>
+    <div id="gemBar">
+      <span class="currency"><canvas class="icon" data-icon="star" width="192" height="192"></canvas><b id="gemCount">0</b> GEMS</span>
+      <span class="currency ratingCurrency">DOOM <b id="ratingCount">1200 Silver Doom</b></span>
+      <button id="dailyBtn" class="smallBtn green">DAILY +100</button>
       <button id="accountBtn" class="smallBtn blue"><canvas class="icon" data-icon="heart" width="192" height="192"></canvas>LOG IN</button>
       <button id="profileBtn" class="smallBtn orange hidden"><canvas class="icon" data-icon="star" width="192" height="192"></canvas>PROFILE</button>
     </div>
   </div>
-  <h1>AREAS<br>OF DOOM</h1>
-  <p class="tag">1v1 battles. Best of 3. Fill your ULT meter, unleash the cutscene, transform!</p>
-  <div id="charGrid"></div>
-  <p class="tag">CHOOSE YOUR MAP</p>
-  <div id="mapGrid"></div>
-  <div class="row">
-    <button id="matchBtn" class="big red"><canvas class="icon" data-icon="swords" width="192" height="192"></canvas>MATCHMAKE</button>
-    <button id="cancelMatchBtn" class="big orange hidden">CANCEL SEARCH</button>
+
+  <header class="menuTitle">
+    <h1>AREAS OF DOOM</h1>
+    <p class="tag">1v1 · BEST OF 3 · ULTIMATE CUTSCENES</p>
+  </header>
+
+  <nav class="sideRail" aria-label="Menu">
+    <button id="chatBtn" class="railBtn blue"><canvas class="icon" data-icon="lantern" width="192" height="192"></canvas><span>CHAT</span></button>
+    <button id="dmBtn" class="railBtn orange"><canvas class="icon" data-icon="chest" width="192" height="192"></canvas><span>DMs</span></button>
+    <button id="codesBtn" class="railBtn orange"><canvas class="icon" data-icon="target" width="192" height="192"></canvas><span>CODES</span></button>
+    <button id="questsBtn" class="railBtn blue"><canvas class="icon" data-icon="star" width="192" height="192"></canvas><span>QUESTS</span></button>
+    <button id="boardBtn" class="railBtn blue"><canvas class="icon" data-icon="arena" width="192" height="192"></canvas><span>RANKING</span></button>
+    <button id="ownerBtn" class="railBtn red hidden"><canvas class="icon" data-icon="castle" width="192" height="192"></canvas><span>OWNER</span></button>
+    <button id="adminBtn" class="railBtn red hidden"><canvas class="icon" data-icon="swords" width="192" height="192"></canvas><span>ADMIN</span></button>
+    <button id="helpBtn" class="railBtn blue"><canvas class="icon" data-icon="cherry" width="192" height="192"></canvas><span>HELP</span></button>
+    <button id="rotateBtn" class="railBtn blue"><canvas class="icon" data-icon="moon" width="192" height="192"></canvas><span>ROTATE</span></button>
+    <button id="flipBtn" class="railBtn orange"><canvas class="icon" data-icon="target" width="192" height="192"></canvas><span>FLIP CONTROLS: OFF</span></button>
+  </nav>
+
+  <div class="heroInfo" aria-live="polite">
+    <span class="heroKicker">SELECTED FIGHTER</span>
+    <b id="selectedFighterName">Sun God</b>
+    <span id="selectedFighterDesc">White cloud hair · giant fist</span>
+    <span id="selectedMapName">Map: Sky Islands</span>
+    <p id="status">Pick your fighter. No summoning — unlock fighters with gems or quest lines.</p>
+  </div>
+
+  <aside class="playPanel" aria-label="Play">
+    <button id="matchBtn" class="big red playMain"><canvas class="icon" data-icon="swords" width="192" height="192"></canvas>MATCHMAKE</button>
+    <button id="cancelMatchBtn" class="big orange playMain hidden">CANCEL SEARCH</button>
     <button id="cpuBtn" class="big green"><canvas class="icon" data-icon="swords" width="192" height="192"></canvas>FIGHT CPU</button>
+    <div class="difficultyBox">
+      <span>BOT DIFFICULTY</span>
+      <div id="diffRow">
+        <button class="smallBtn green diffBtn" data-diff="easy">EASY</button>
+        <button class="smallBtn blue diffBtn" data-diff="medium">MEDIUM</button>
+        <button class="smallBtn orange diffBtn" data-diff="hard">HARD</button>
+        <button class="smallBtn red diffBtn" data-diff="nightmare">NIGHTMARE</button>
+      </div>
+    </div>
     <button id="createBtn" class="big blue"><canvas class="icon" data-icon="castle" width="192" height="192"></canvas>CREATE ROOM</button>
-  </div>
-  <p class="tag">BOT DIFFICULTY</p>
-  <div class="row" id="diffRow">
-    <button class="smallBtn green diffBtn" data-diff="easy">EASY</button>
-    <button class="smallBtn blue diffBtn" data-diff="medium">MEDIUM</button>
-    <button class="smallBtn orange diffBtn" data-diff="hard">HARD</button>
-    <button class="smallBtn red diffBtn" data-diff="nightmare">NIGHTMARE</button>
-  </div>
+    <div class="joinRow">
+      <input id="roomInput" maxlength="5" placeholder="ROOM CODE" autocomplete="off" aria-label="Room code">
+      <button id="joinBtn" class="big orange"><canvas class="icon" data-icon="target" width="192" height="192"></canvas>JOIN</button>
+    </div>
+    <p class="controls">Joystick + ATK / ABL / DASH / ULT<br>PC: WASD · J / K / L / U</p>
+  </aside>
+
   <div id="roomShare" class="hidden">
     <p class="tag">YOUR ROOM CODE — send it to your friend</p>
     <div id="roomCodeBig">-----</div>
@@ -55,27 +93,17 @@
     </div>
     <p id="shareStatus"></p>
   </div>
-  <div class="row joinRow">
-    <input id="roomInput" maxlength="5" placeholder="ROOM CODE" autocomplete="off">
-    <button id="joinBtn" class="big orange"><canvas class="icon" data-icon="target" width="192" height="192"></canvas>JOIN</button>
+
+  <div class="bottomDock">
+    <div class="dockGroup fighterDock">
+      <span class="dockLabel">FIGHTER</span>
+      <div id="charGrid"></div>
+    </div>
+    <div class="dockGroup mapDock">
+      <span class="dockLabel">MAP</span>
+      <div id="mapGrid"></div>
+    </div>
   </div>
-  <div id="gemBar"><canvas class="icon" data-icon="star" width="192" height="192"></canvas><b id="gemCount">0</b> GEMS · DOOM RATING <b id="ratingCount">1200 Silver Doom</b>
-    <button id="dailyBtn" class="smallBtn green">DAILY +100</button>
-    <button id="questsBtn" class="smallBtn blue">QUESTS</button>
-    <button id="codesBtn" class="smallBtn orange">CODES</button>
-    <button id="boardBtn" class="smallBtn blue">LEADERBOARD</button>
-    <button id="chatBtn" class="smallBtn blue"><canvas class="icon" data-icon="lantern" width="192" height="192"></canvas>CHAT</button>
-    <button id="dmBtn" class="smallBtn orange"><canvas class="icon" data-icon="chest" width="192" height="192"></canvas>DMs</button>
-    <button id="ownerBtn" class="smallBtn red hidden">OWNER MENU</button>
-    <button id="adminBtn" class="smallBtn red hidden">ADMIN MENU</button>
-  </div>
-  <p id="status">Pick your fighter. No summoning — unlock fighters with gems or quest lines.</p>
-  <div class="row">
-    <button id="rotateBtn" class="smallBtn blue"><canvas class="icon" data-icon="moon" width="192" height="192"></canvas>ROTATE SCREEN</button>
-    <button id="flipBtn" class="smallBtn orange"><canvas class="icon" data-icon="target" width="192" height="192"></canvas>FLIP CONTROLS: OFF</button>
-    <button id="helpBtn" class="smallBtn blue"><canvas class="icon" data-icon="star" width="192" height="192"></canvas>HELP / TECHS</button>
-  </div>
-  <p class="controls">Phone: joystick + ATK / ABL / DASH / ULT · ROTATE turns your phone sideways for easier controls<br>PC: WASD or arrows · J attack · K ability · L dash · U ultimate</p>
  </section>
 
  <section id="help" class="panel hidden">

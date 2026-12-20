@@ -267,3 +267,62 @@ Honest limits: chat has no profanity filter/rate limit yet; mute/ban checks are
 client-enforced for gameplay (rules stop staff abuse + DM snooping, but a
 modified client could still post — tighten create rules with banned/muted
 lookups if needed); admin gem cap is client-enforced.
+
+## Landscape arena menu (Dec 20, 2026) — deploy ?v=3
+- Main menu redesigned as a **16:9 landscape stage** (like an actual arena
+  game), replacing the cramped portrait stack from Rizz's screenshot.
+  Selected map art is full-bleed behind the menu; the selected fighter stands
+  **big in the center with animated idle** (persistent hero, breathing bob,
+  spotlight) and changes when you pick a different fighter.
+- Layout: profile card top-left (banner, pfp, name, wins/losses, gems,
+  DOOM RATING, DAILY +100, LOG IN / PROFILE), title top-center, secondary
+  rail down the left (CHAT, DMs, CODES, QUESTS, RANKING, OWNER/ADMIN when
+  staff, HELP, ROTATE, FLIP CONTROLS — model icons, no emojis), selected
+  fighter name/desc/map + status center-left, big play panel right
+  (MATCHMAKE, FIGHT CPU, bot difficulty Easy→Nightmare, CREATE ROOM,
+  room-code JOIN), bottom dock with the 6-fighter select row and 6-map
+  select row. Room-share code card floats over the stage.
+- **Portrait:** the same rectangular 16:9 stage is letterboxed (scaled,
+  never stretched, never a vertical stack) with a "Rotate for the full
+  arena menu" hint + ROTATE button above it; everything stays tappable.
+  Landscape fills the screen.
+- Smooth transitions: menu fade/scale-in, button hover lift, fighter/map
+  card hover + selected lift. `prefers-reduced-motion` respected.
+- All previous features kept and reachable from the stage (accounts,
+  profile/banner, codes, quests, leaderboard, chat/DMs, owner/admin,
+  difficulty, room codes, daily, flip controls, help/techs).
+- `menuStageSize(vw,vh)` pure helper + tests. Tests: **128 pass, 0 fail**.
+  All `$("id")` refs exist, no duplicate ids, zero emoji, local HTTP 200.
+  Not phone-verified yet (no headless browser in VM) — Rizz's phone check
+  is the real proof, especially portrait tap sizes.
+- Deploy: `index.html`, `game.js`, `style.css`, `README.md` (assets
+  unchanged, no new Firestore rules). Give Rizz `?v=3`.
+
+## Grounding + animation polish (Dec 20, 2026) — deploy ?v=4 (includes v3 menu)
+Rizz: fighters floated instead of standing on the ground, and the animation
+read as "moving pictures". Root causes fixed:
+- **Feet planted:** measured every atlas frame's alpha bbox — feet sit at
+  y=316 of the 320px cell. Drawing now anchors there (`footAnchor`), trimming
+  the empty padding under the feet. Idle no longer bobs the whole sprite up;
+  instead weight shifts side to side with feet planted + breathing scale
+  anchored at the feet.
+- **Per-map floor line:** each map has its own `floorY` (614–622); the floor
+  strip, map art, grounded fighter baseline, landing dust and ult impact
+  rings all align to it. Grounded baseline blends out as a fighter jumps.
+- **Contact shadows:** pinned to the floor under the feet (they used to follow
+  the fighter into the air), with a darker core; shadow shrinks and fades as
+  jump height grows (`contactShadow`).
+- **In-between motion:** longer eased crossfade between poses (~170ms,
+  smoothstep, slight slide), procedural skew bend, sprite drawn in horizontal
+  bands with the top swaying more than the feet (hair/cloth lag illusion),
+  attack/ability anticipation (wind back) -> strike -> follow-through, hurt
+  recoil, run lean + stride dust on each footfall, landing squash, jump
+  stretch — all eased with real frame time.
+- **60fps interpolation:** render positions interpolate between fixed 60Hz
+  sim steps, so motion is smooth on any refresh rate; guest snapshot
+  interpolation kept.
+- Tests: **138 pass, 0 fail** (10 new: foot anchor, per-map floor, contact
+  shadow, idle weight shift, anticipation, recoil/skew, run sway). All
+  `$("id")` refs exist, zero emoji. Not phone-verified yet.
+- Deploy: `index.html`, `game.js`, `style.css`, `README.md` (assets
+  unchanged, no new Firestore rules). Give Rizz `?v=4`.

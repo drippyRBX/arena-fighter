@@ -2,15 +2,18 @@
 /* AREAS OF DOOM - 1v1 arena. Bigger landscape world 1280x720, fixed-step sim. */
 const W=1280,H=720,GROUND=618,ARENA={l:95,r:1185};
 const MAPS=[
- {id:"sky-islands",name:"Sky Islands",file:"assets/maps/sky-islands.webp",ground:"#8a6a4a",edge:"#ffd83d"},
- {id:"volcanic-doom",name:"Volcanic Doom",file:"assets/maps/volcanic-doom.webp",ground:"#3a2320",edge:"#ff6b35"},
- {id:"cherry-shrine",name:"Cherry Shrine",file:"assets/maps/cherry-shrine.webp",ground:"#6b4a5a",edge:"#ffb7d5"},
- {id:"frozen-aurora",name:"Frozen Aurora",file:"assets/maps/frozen-aurora.webp",ground:"#33506b",edge:"#7dffd4"},
- {id:"desert-colosseum",name:"Desert Colosseum",file:"assets/maps/desert-colosseum.webp",ground:"#a9824f",edge:"#ffe89a"},
- {id:"neon-rooftop",name:"Neon Rooftop",file:"assets/maps/neon-rooftop.webp",ground:"#23233d",edge:"#ff2fb3"},
+ {id:"sky-islands",name:"Sky Islands",file:"assets/maps/sky-islands.webp",floorY:620,ground:"#8a6a4a",edge:"#ffd83d"},
+ {id:"volcanic-doom",name:"Volcanic Doom",file:"assets/maps/volcanic-doom.webp",floorY:616,ground:"#3a2320",edge:"#ff6b35"},
+ {id:"cherry-shrine",name:"Cherry Shrine",file:"assets/maps/cherry-shrine.webp",floorY:622,ground:"#6b4a5a",edge:"#ffb7d5"},
+ {id:"frozen-aurora",name:"Frozen Aurora",file:"assets/maps/frozen-aurora.webp",floorY:618,ground:"#33506b",edge:"#7dffd4"},
+ {id:"desert-colosseum",name:"Desert Colosseum",file:"assets/maps/desert-colosseum.webp",floorY:620,ground:"#a9824f",edge:"#ffe89a"},
+ {id:"neon-rooftop",name:"Neon Rooftop",file:"assets/maps/neon-rooftop.webp",floorY:614,ground:"#23233d",edge:"#ff2fb3"},
 ];
 function mapById(id){return MAPS.find(m=>m.id===id)||MAPS[0];}
 function isLandscape(w,h){return w>h;}
+/* Main menu is always a 16:9 landscape stage fitted inside the screen:
+   full-bleed in landscape, letterboxed (never a cramped portrait stack) in portrait. */
+function menuStageSize(vw,vh){const w=Math.min(vw,vh*16/9);return{w,h:w*9/16};}
 function shouldSuggestLandscape(w,h,seen){return !seen&&!isLandscape(w,h);}
 function flipLabel(flipped){return "FLIP CONTROLS: "+(flipped?"ON":"OFF");}
 function cleanChatText(t){return String(t||"").replace(/\s+/g," ").trim().slice(0,240);}
@@ -45,17 +48,45 @@ function findMatch(queue,me,now){
  let best=null,bd=1e9;
  for(const q of queue){if(q.id===me.id||q.status!=="waiting")continue;const d=Math.abs((q.rating||START_RATING)-(me.rating||START_RATING));if(d<=window&&d<bd){bd=d;best=q;}}
  return best;}
+/* Sprite atlas: every frame's feet sit at y=316 of the 320px cell (measured
+   alpha bbox), so anchor drawing there — no empty padding under the feet. */
+const SPRITE_CELL=320,SPRITE_FEET_Y=316;
+function footAnchor(h){return h*SPRITE_FEET_Y/SPRITE_CELL;}
+function floorYFor(mapId){return mapById(mapId).floorY||GROUND;}
+/* Contact shadow stays ON the floor; higher jump = smaller, fainter shadow. */
+function contactShadow(above,scale){
+ const k=clamp((above||0)/360,0,1),sc=scale||1;
+ return{rx:(76-36*k)*sc,ry:(15-6.5*k)*sc,alpha:.44-.26*k};}
+/* Procedural in-between motion so poses melt into each other instead of
+   swapping like moving pictures: eased lean/skew, idle weight shift,
+   breathing, attack anticipation -> strike -> follow-through, hurt recoil,
+   landing squash, jump stretch. All anchored at the feet. */
 function smoothPose(f,dt){
- if(!f.pose)f.pose={lean:0,sx:1,sy:1,landT:0,wasGround:true};
- const ps=f.pose,moving=Math.abs(f.vx||0)>25;
- const targetLean=f.state==="dash"?.28:moving?.14:(f.state==="attack"?.18:f.state==="hurt"?-.16:0);
- ps.lean+=(targetLean-ps.lean)*Math.min(1,dt*14);
- if(!ps.wasGround&&f.onGround)ps.landT=.16;
+ if(!f.pose)f.pose={lean:0,skew:0,weightX:0,sx:1,sy:1,landT:0,wasGround:true};
+ const ps=f.pose,moving=Math.abs(f.vx||0)>25,t=f.animT||0;
+ let targetLean=0,targetWeight=0;
+ if(f.state==="attack"){const p=clamp(1-(f.stateT||0)/.38,0,1); // wind back, strike, settle
+  targetLean=p<.3?-.13+(p/.3)*.43:.30-((p-.3)/.7)*.20;}
+ else if(f.state==="ability"){const p=clamp(1-(f.stateT||0)/.55,0,1);
+  targetLean=p<.35?-.09+(p/.35)*.31:.22-((p-.35)/.65)*.14;}
+ else if(f.state==="hurt")targetLean=-.30*clamp((f.stateT||0)/.28,0,1); // recoil, recovering
+ else if(f.state==="dash")targetLean=.32;
+ else if(!f.onGround)targetLean=clamp((f.vy||0)/5200,-.10,.16);
+ else if(moving)targetLean=.15+Math.sin(t*11)*.025; // run cycle rock
+ else{targetLean=Math.sin(t*1.7)*.038;targetWeight=Math.sin(t*1.7)*5.5;} // idle weight shift, feet planted
+ const sway=Math.sin(t*2.4+(moving?1.3:0))*(f.state==="idle"?.014:moving?.030:.020); // hair/cloth sway illusion
+ const targetSkew=targetLean*.55+sway;
+ const ease=(rate)=>Math.min(1,dt*rate);
+ ps.lean+=(targetLean-ps.lean)*ease(11);
+ ps.skew+=(targetSkew-ps.skew)*ease(8);
+ ps.weightX+=(targetWeight-ps.weightX)*ease(6);
+ if(!ps.wasGround&&f.onGround)ps.landT=.18;
  ps.wasGround=!!f.onGround;if(ps.landT>0)ps.landT-=dt;
- const land=ps.landT>0?Math.sin((ps.landT/.16)*Math.PI):0;
- const breath=f.onGround&&!moving&&f.state==="idle"?Math.sin((f.animT||0)*3.2)*.018:0;
+ const land=ps.landT>0?Math.sin((ps.landT/.18)*Math.PI):0;
+ const breath=f.onGround&&!moving&&f.state==="idle"?Math.sin(t*3.2)*.020:0;
  const stretch=!f.onGround?clamp(-(f.vy||0)/4200,-.06,.09):0;
- ps.sx=1+land*.14-breath-stretch*.6;ps.sy=1-land*.12+breath+stretch;
+ ps.sx=1+land*.16-breath-stretch*.6;ps.sy=1-land*.14+breath+stretch;
+ ps.swayPx=Math.sin(t*2.4+(moving?1.3:0))*(f.state==="idle"?3.2:moving?7:5);
  return ps;}
 const FIGHTERS=[
  {id:"luffy-gear5",name:"Sun God",desc:"White cloud hair · giant fist",hp:100,speed:340,dmg:9,ablDmg:18,color:"#ffffff",proj:"#fff3b0",ult:"SUN GOD GIANT FIST",ultDmg:34,form:"SUN GOD UNLEASHED",aura:"#ffffff",unlock:"free",hd:true},
@@ -179,7 +210,7 @@ class Sim{
    else if(inp.atk&&f.atkCd<=0)this.startAttack(i,false);
    else if(inp.abl&&f.ablCd<=0)this.startAttack(i,true);
   }
-  if(!f.onGround){f.vy+=1950*dt;f.y+=f.vy*dt;if(f.y>=GROUND){f.y=GROUND;f.vy=0;f.onGround=true;f.airDashUsed=false;this.burst(f.x,GROUND-4,'#d8c9a8',10);}}
+  if(!f.onGround){f.vy+=1950*dt;f.y+=f.vy*dt;if(f.y>=GROUND){f.y=GROUND;f.vy=0;f.onGround=true;f.airDashUsed=false;this.burst(f.x,floorYFor(this.mapId)-3,'#d8c9a8',12);}}
   // TECH: wall bounce — hard knockback into the arena edge bounces back + bonus damage
   const rawX=f.x+f.vx*dt;
   if((rawX<ARENA.l||rawX>ARENA.r)&&f.state==="hurt"&&Math.abs(f.vx)>240){
@@ -254,7 +285,7 @@ class Sim{
   this.phase="roundEnd";this.phaseT=2.2;
  }
  snapshot(){return{mapId:this.mapId,p:this.p.map(f=>({x:Math.round(f.x),y:Math.round(f.y),face:f.face,hp:f.hp,state:f.state,stateT:Math.round((f.stateT||0)*100)/100,vx:Math.round(f.vx),onGround:f.onGround,animT:Math.round(f.animT*100)/100,blocking:f.blocking,ultFrame:f.ultFrame??null,ultRot:Math.round((f.ultRot||0)*100)/100,meter:Math.round(f.meter),combo:f.combo||0,transformT:Math.round(f.transformT*10)/10})),pr:this.projectiles.map(p=>({x:Math.round(p.x),y:Math.round(p.y),color:p.color,r:p.r})),timer:Math.ceil(this.timer),round:this.round,wins:this.wins,phase:this.phase,winner:this.winner,ultWho:this.ultWho,phaseT:Math.round(this.phaseT*100)/100,t:Date.now()};}
- applySnapshot(s){if(!s)return;if(s.mapId)this.mapId=s.mapId;s.p.forEach((sp,i)=>{const f=this.p[i],ox=f.x,oy=f.y;Object.assign(f,sp);if(Math.abs(sp.x-ox)<240)f.x=ox+(sp.x-ox)*.65;if(Math.abs(sp.y-oy)<240)f.y=oy+(sp.y-oy)*.65;});this.projectiles=s.pr||[];this.timer=s.timer;this.round=s.round;this.wins=s.wins;this.phase=s.phase;this.winner=s.winner;this.ultWho=s.ultWho??-1;this.phaseT=s.phaseT??this.phaseT;}
+ applySnapshot(s){if(!s)return;if(s.mapId)this.mapId=s.mapId;s.p.forEach((sp,i)=>{const f=this.p[i],ox=f.x,oy=f.y;Object.assign(f,sp);f._rx=undefined;f._ry=undefined;if(Math.abs(sp.x-ox)<240)f.x=ox+(sp.x-ox)*.65;if(Math.abs(sp.y-oy)<240)f.y=oy+(sp.y-oy)*.65;});this.projectiles=s.pr||[];this.timer=s.timer;this.round=s.round;this.wins=s.wins;this.phase=s.phase;this.winner=s.winner;this.ultWho=s.ultWho??-1;this.phaseT=s.phaseT??this.phaseT;}
 }
 function cpuInput(sim,dt,state,diffId){
  const D=difficultyById(diffId||state.diff||"medium");
@@ -278,7 +309,7 @@ function cpuInput(sim,dt,state,diffId){
  if(!me.onGround&&ad>220&&Math.random()<D.tech*.05){inp.dash=true;inp.x=Math.sign(d);}
  return inp;
 }
-if(typeof module!=="undefined")module.exports={MAPS,mapById,isLandscape,shouldSuggestLandscape,flipLabel,cleanChatText,dmThreadKey,isBanned,isMuted,grantCap,canModerate,DIFFICULTIES,difficultyById,roomShareText,START_RATING,expectedScore,ratingDelta,ratingTier,findMatch,smoothPose,W,H,GROUND,ARENA,FIGHTERS,ULT_DUR,ULT_IMPACT,fitView,ultPath,QUESTS,QUEST_LINES,defaultProgress,questLineDone,questLineText,isUnlocked,Sim,makeRoomCode,attackHitbox,fighterBox,overlaps,cpuInput,clamp,sanitizeUsername,syntheticEmail,validateCreds};
+if(typeof module!=="undefined")module.exports={MAPS,mapById,isLandscape,menuStageSize,shouldSuggestLandscape,flipLabel,cleanChatText,dmThreadKey,isBanned,isMuted,grantCap,canModerate,DIFFICULTIES,difficultyById,roomShareText,START_RATING,expectedScore,ratingDelta,ratingTier,findMatch,smoothPose,footAnchor,contactShadow,floorYFor,SPRITE_FEET_Y,W,H,GROUND,ARENA,FIGHTERS,ULT_DUR,ULT_IMPACT,fitView,ultPath,QUESTS,QUEST_LINES,defaultProgress,questLineDone,questLineText,isUnlocked,Sim,makeRoomCode,attackHitbox,fighterBox,overlaps,cpuInput,clamp,sanitizeUsername,syntheticEmail,validateCreds};
 
 if(typeof document!=="undefined"){
 const $=id=>document.getElementById(id);
@@ -332,6 +363,7 @@ const decorImg=new Image();decorImg.src="assets/decor.webp";
 const mapImgs={};MAPS.forEach(m=>{const im=new Image();im.src=m.file;mapImgs[m.id]=im;});
 let selectedMap=MAPS[Math.floor(Math.random()*MAPS.length)].id,matchQueue=null,oppRating=START_RATING;
 let selected=0,mode="menu",sim=null,paused=false,last=0,acc=0;
+let menuHero=null,menuHeroIdx=-1; // persistent menu hero so idle animation is smooth
 let cpuState={t:0,plan:0};
 const keys={},touch={x:0,jump:false,atk:false,abl:false,dash:false,block:false,ult:false};
 let online=null,account=null,draft=null,matchNames=["",""],matchPfps=["",""],resultRecorded=false; // {role,code,ref,guestInput,unsub,lastSend}
@@ -346,34 +378,62 @@ const frameFor=f=>{
  if(Math.abs(f.vx)>20)return 1;
  return 0;
 };
-function drawFighter(f,idx,ghost){
- const row=FIGHTERS.indexOf(f.def),col=frameFor(f),h=f.transformT>0?292:266,w=h;
- const ps=smoothPose(f,1/60);
+let frameDt=1/60; // real frame time: pose/crossfade stay smooth at any refresh rate
+function drawFighter(f,idx,ghost,scale){
+ const row=FIGHTERS.indexOf(f.def),col=frameFor(f),sc=scale||1;
+ const h=(f.transformT>0?292:266)*sc,w=h,anchor=footAnchor(h);
+ const ps=smoothPose(f,frameDt);
+ // longer eased crossfade between poses (~170ms, faster for attacks)
  if(f._frame!==col){f._prev=f._frame===undefined?col:f._frame;f._frame=col;f._blend=0;}
- f._blend=Math.min(1,(f._blend||0)+.22);
- const bob=(f.onGround&&Math.abs(f.vx)<=20&&f.state==="idle")?Math.sin(f.animT*4)*4:0;
- const runBob=(f.onGround&&Math.abs(f.vx)>20)?Math.abs(Math.sin(f.animT*11))*-8:0;
+ f._blend=Math.min(1,(f._blend||0)+frameDt*(f.state==="attack"||f.state==="hurt"?9:6));
+ const blend=f._blend*f._blend*(3-2*f._blend); // smoothstep
+ // render-interpolated position (60fps sim, smooth display)
+ const rx=f._rx!==undefined?f._rx:f.x,ry=f._ry!==undefined?f._ry:f.y;
+ const floor=floorYFor(sim?sim.mapId:selectedMap);
+ // feet planted: grounded baseline IS the map floor line; offset blends out as they jump
+ const groundBlend=clamp(1-(GROUND-ry)/70,0,1);
+ const baseY=ry+(floor-GROUND)*groundBlend;
+ const running=f.onGround&&Math.abs(f.vx)>20;
+ const runBob=running?Math.abs(Math.sin(f.animT*11))*-5:0; // stride lift only, shadow reacts
+ // footfall dust on each stride while running on the ground
+ if(running&&!ghost&&sim){const step=Math.floor(f.animT*11/Math.PI);
+  if(f._step!==step){f._step=step;sim.particles.push({x:rx-f.face*26,y:floor-3,vx:-f.face*46,vy:-26,life:.34,color:"#d8c9a8",r:3.5});}}
  // afterimage trail on fast motion hides frame swaps
  if(!ghost&&(f.state==="dash"||Math.abs(f.vx)>520||(sim&&sim.phase==="ult"))){
-  f.trail=f.trail||[];f.trail.push({x:f.x,y:f.y,face:f.face,col,rot:f.ultRot||0,life:.22});
+  f.trail=f.trail||[];f.trail.push({x:rx,y:baseY,face:f.face,col,rot:f.ultRot||0,life:.22});
   if(f.trail.length>8)f.trail.shift();
  }
- if(f.trail)for(const t of f.trail){t.life-=1/60;
+ if(f.trail)for(const t of f.trail){t.life-=frameDt;
   if(t.life>0&&fightersImg.complete&&fightersImg.naturalWidth){ctx.save();ctx.globalAlpha=t.life*.55;
    ctx.translate(t.x,t.y);ctx.rotate((t.rot||0)*t.face);ctx.scale(t.face,1);
-   ctx.drawImage(fightersImg,t.col*320,row*320,320,320,-w/2,-h,w,h);ctx.restore();}}
+   ctx.drawImage(fightersImg,t.col*320,row*320,320,320,-w/2,-anchor,w,h);ctx.restore();}}
  if(f.trail)f.trail=f.trail.filter(t=>t.life>0);
- ctx.save();ctx.translate(f.x,f.y+bob+runBob);
- ctx.rotate((f.ultRot||0)*f.face+ps.lean*f.face*.35);ctx.scale(f.face*ps.sx,ps.sy);
- ctx.fillStyle="rgba(0,0,0,.32)";ctx.beginPath();ctx.ellipse(0,5-bob-runBob,68,14,0,0,7);ctx.fill();
- if(f.transformT>0){ctx.save();ctx.globalAlpha=.30+Math.sin(performance.now()/90)*.12;ctx.fillStyle=f.def.aura;ctx.beginPath();ctx.ellipse(0,-132,88,146,0,0,7);ctx.fill();ctx.restore();}
+ // contact shadow: pinned to the floor under the feet, shrinks/fades with jump height
+ if(!ghost){const sh=contactShadow(floor-baseY,sc);
+  ctx.save();ctx.fillStyle="rgba(0,0,0,"+sh.alpha.toFixed(3)+")";
+  ctx.beginPath();ctx.ellipse(rx,floor+6*sc,sh.rx,sh.ry,0,0,7);ctx.fill();
+  ctx.fillStyle="rgba(0,0,0,"+(sh.alpha*.55).toFixed(3)+")"; // darker core right under feet
+  ctx.beginPath();ctx.ellipse(rx,floor+5*sc,sh.rx*.55,sh.ry*.62,0,0,7);ctx.fill();ctx.restore();}
+ ctx.save();ctx.translate(rx+ps.weightX*f.face*sc,baseY+runBob);
+ ctx.rotate((f.ultRot||0)*f.face+ps.lean*f.face*.35);
+ ctx.scale(f.face*ps.sx,ps.sy);
+ ctx.transform(1,0,ps.skew,1,0,0); // procedural skew: body bends through the motion
+ if(f.transformT>0){ctx.save();ctx.globalAlpha=.30+Math.sin(performance.now()/90)*.12;ctx.fillStyle=f.def.aura;ctx.beginPath();ctx.ellipse(0,-anchor*.52,88*sc,146*sc,0,0,7);ctx.fill();ctx.restore();}
  if(f.hurtT>0&&Math.floor(f.hurtT*20)%2===0)ctx.globalAlpha=.55;
- if(f.blocking){ctx.strokeStyle="#ffe89a";ctx.lineWidth=6;ctx.beginPath();ctx.arc(40,-132,86,-1.2,1.2);ctx.stroke();}
+ if(f.blocking){ctx.strokeStyle="#ffe89a";ctx.lineWidth=6;ctx.beginPath();ctx.arc(40*sc,-anchor*.52,86*sc,-1.2,1.2);ctx.stroke();}
  if(fightersImg.complete&&fightersImg.naturalWidth){
-  if(f._blend<1&&f._prev!==col){ctx.save();ctx.globalAlpha*=(1-f._blend);
-   ctx.drawImage(fightersImg,f._prev*320,row*320,320,320,-w/2,-h,w,h);ctx.restore();}
-  ctx.save();ctx.globalAlpha*=f._blend;
-  ctx.drawImage(fightersImg,col*320,row*320,320,320,-w/2,-h,w,h);ctx.restore();
+  /* Draw in horizontal bands, top bands swaying more than the feet —
+     hair/cloth lag illusion that sells continuous motion. */
+  const bands=[0,.42,.70,1];
+  const drawFrame=(c,alpha,xOff)=>{
+   ctx.save();ctx.globalAlpha*=alpha;
+   for(let i=0;i<3;i++){const y0=bands[i],y1=bands[i+1],mid=(y0+y1)/2;
+    const sway=(ps.swayPx||0)*(1-mid)*sc;
+    ctx.drawImage(fightersImg,c*320,row*320+y0*320,320,(y1-y0)*320,
+     -w/2+xOff+sway,-anchor+y0*h,w,(y1-y0)*h+1.5);}
+   ctx.restore();};
+  if(blend<1&&f._prev!==col)drawFrame(f._prev,1-blend,-6*(1-blend)*sc);
+  drawFrame(col,blend,4*(1-blend)*sc);
  }
  ctx.restore();
 }
@@ -402,7 +462,7 @@ function draw(){
   // cover-fit wide art, slight parallax drift; ground line of art sits near GROUND
   const scale=Math.max((W+80)/mimg.naturalWidth,H/mimg.naturalHeight);
   const dw=mimg.naturalWidth*scale,dh=mimg.naturalHeight*scale;
-  ctx.drawImage(mimg,(W-dw)/2+par,H-dh-34,dw,dh);
+  ctx.drawImage(mimg,(W-dw)/2+par,H-dh-34+(map.floorY-GROUND),dw,dh);
  }else{const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,"#1b2a52");sky.addColorStop(1,"#4e8f3a");ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);}
  // ambient motes drifting (depth cue)
  ctx.save();ctx.globalAlpha=.35;ctx.fillStyle="#fff";
@@ -410,15 +470,21 @@ function draw(){
   ctx.beginPath();ctx.arc(mx+par*1.6,my,2+(i%3),0,7);ctx.fill();}
  ctx.restore();
  // arena floor aligned to GROUND, tinted per map
- const fg=ctx.createLinearGradient(0,GROUND,0,H);fg.addColorStop(0,map.ground);fg.addColorStop(1,"#14101e");
- ctx.fillStyle=fg;ctx.fillRect(0,GROUND,W,H-GROUND);
- ctx.fillStyle=map.edge;ctx.fillRect(0,GROUND,W,5);
+ const fy=map.floorY||GROUND;
+ const fg=ctx.createLinearGradient(0,fy,0,H);fg.addColorStop(0,map.ground);fg.addColorStop(1,"#14101e");
+ ctx.fillStyle=fg;ctx.fillRect(0,fy,W,H-fy);
+ ctx.fillStyle=map.edge;ctx.fillRect(0,fy,W,5);
  ctx.save();ctx.globalAlpha=.22;ctx.fillStyle="#000";
- for(let x=0;x<W;x+=86)ctx.fillRect(x,GROUND+16,44,H-GROUND-16);
+ for(let x=0;x<W;x+=86)ctx.fillRect(x,fy+16,44,H-fy-16);
  ctx.restore();
- if(!sim){ // menu backdrop fighters
-  drawFighter(makeFighter(FIGHTERS[selected],400,1),0);
-  drawFighter(makeFighter(FIGHTERS[(selected+1)%6],880,-1),1);
+ if(!sim){ // menu stage: selected fighter big in the center, animated idle over the map
+  if(!menuHero||menuHeroIdx!==selected){menuHero=makeFighter(FIGHTERS[selected],612,1);menuHeroIdx=selected;}
+  menuHero.x=612;menuHero.y=GROUND;menuHero.face=1;menuHero.animT+=frameDt;
+  // soft spotlight so the hero pops from the stage art
+  const spot=ctx.createRadialGradient(612,430,40,612,430,330);
+  spot.addColorStop(0,"rgba(255,236,170,.30)");spot.addColorStop(1,"rgba(255,236,170,0)");
+  ctx.fillStyle=spot;ctx.fillRect(240,80,760,560);
+  drawFighter(menuHero,0,false,1.48);
   ctx.restore();return;
  }
  for(const pr of sim.projectiles){ctx.fillStyle=pr.color;ctx.beginPath();ctx.arc(pr.x,pr.y,pr.r,0,7);ctx.fill();ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(pr.x,pr.y,pr.r*.45,0,7);ctx.fill();}
@@ -454,11 +520,11 @@ function drawUltFx(f){
   ctx.fillStyle="rgba(255,255,255,"+Math.max(0,.8-k*1.6)+")";ctx.fillRect(0,0,W,H);
   ctx.save();ctx.strokeStyle=f.def.aura;ctx.lineWidth=8-k*5;
   for(let i=0;i<3;i++){ctx.globalAlpha=Math.max(0,.9-k-i*.25);ctx.beginPath();
-   ctx.ellipse(opp.x,GROUND-8,50+k*330+i*66,15+k*84+i*22,0,0,7);ctx.stroke();}
+   ctx.ellipse(opp.x,floorYFor(sim.mapId)-4,50+k*330+i*66,15+k*84+i*22,0,0,7);ctx.stroke();}
   ctx.restore();
   ctx.fillStyle="#5b4632";
   for(let i=0;i<22;i++){const a=i*2.4,d=k*(110+((i*53)%220));
-   ctx.save();ctx.translate(opp.x+Math.cos(a)*d,GROUND-8-Math.abs(Math.sin(a))*k*185);
+   ctx.save();ctx.translate(opp.x+Math.cos(a)*d,floorYFor(sim.mapId)-4-Math.abs(Math.sin(a))*k*185);
    ctx.rotate(a+k*6);ctx.fillRect(-7,-5,14,10);ctx.restore();}
  }
  ctx.fillStyle="#000";ctx.fillRect(0,H-150,W,96);
@@ -525,7 +591,7 @@ function endMatch(){
 }
 function loop(ts){
  requestAnimationFrame(loop);
- const dt=Math.min(.05,(ts-last)/1000||0);last=ts;
+ const dt=Math.min(.05,(ts-last)/1000||0);last=ts;frameDt=clamp(dt,.001,.033);
  if(sim)sim.frozen=paused;
  if(sim&&!paused&&mode!=="menu"){
   if(online&&online.role==="guest"){
@@ -533,6 +599,7 @@ function loop(ts){
    if(now-online.lastSend>80){online.lastSend=now;online.ref.update({guestInput:{...peekInput(),t:now}}).catch(()=>{});}
   }else{
    acc+=dt;const step=1/60;let n=0;
+   for(const f of sim.p){f._px=f.x;f._py=f.y;}
    while(acc>=step&&n<4){
     const inp1=localInput();
     let inp2;
@@ -541,6 +608,9 @@ function loop(ts){
     else inp2={};
     sim.step(step,[inp1,inp2]);acc-=step;n++;
    }
+   const alpha=clamp(acc/step,0,1); // interpolate render pos between 60Hz steps
+   for(const f of sim.p){f._rx=(f._px!==undefined?f._px:f.x)+(f.x-(f._px!==undefined?f._px:f.x))*alpha;
+    f._ry=(f._py!==undefined?f._py:f.y)+(f.y-(f._py!==undefined?f._py:f.y))*alpha;}
    if(online&&online.role==="host"){
     const now=Date.now();
     if(now-online.lastSend>80){online.lastSend=now;online.ref.update({snapshot:sim.snapshot()}).catch(()=>{});}
@@ -585,6 +655,7 @@ $("cpuBtn").onclick=()=>{online=null;let cpu=Math.floor(Math.random()*6);if(cpu=
 $("pauseBtn").onclick=()=>{if(mode==="cpu"){paused=true;$("pause").classList.remove("hidden");}};
 $("resumeBtn").onclick=()=>{paused=false;$("pause").classList.add("hidden");};
 $("rotateBtn").onclick=rotateScreen;$("rotatePauseBtn").onclick=rotateScreen;
+$("portraitRotateBtn").onclick=rotateScreen;
 $("flipBtn").onclick=toggleFlipControls;$("flipPauseBtn").onclick=toggleFlipControls;
 $("rotateNowBtn").onclick=rotateScreen;
 $("rotateDismissBtn").onclick=hideRotatePrompt;
@@ -714,6 +785,7 @@ function refreshProfileUI(){
  $("profileStats").textContent=account?("DOOM RATING "+(prog.rating||START_RATING)+" ("+ratingTier(prog.rating||START_RATING)+") · Wins "+(p.wins||0)+" · Losses "+(p.losses||0)+" · Main: "+FIGHTERS[p.main??selected].name):"Play as guest, or log in to save your record.";
  $("accountBtn").classList.toggle("hidden",!!account);
  $("profileBtn").classList.toggle("hidden",!account);
+ updateMenuHero();
 }
 function showOnly(id){["menu","auth","profile","quests","codes","owner","board","chat","dms","help"].forEach(x=>$(x).classList.toggle("hidden",x!==id));}
 async function handleAuth(user){
@@ -857,7 +929,14 @@ function lockText(i){const f=FIGHTERS[i];
  if(f.unlock==="gems")return "LOCKED · "+f.price+" gems";
  if(f.unlock==="quest")return "LOCKED · "+QUEST_LINES[f.quest].name+": "+questLineText(f.quest,prog.stats);
  return "";}
+function updateMenuHero(){
+ const f=FIGHTERS[selected];if(!f)return;
+ const n=$("selectedFighterName");if(n)n.textContent=f.name;
+ const d=$("selectedFighterDesc");if(d)d.textContent=f.desc+(lockText(selected)?" · "+lockText(selected):"");
+ const m=$("selectedMapName");if(m)m.textContent="Map: "+mapById(selectedMap).name;
+}
 function refreshProgression(){
+ updateMenuHero();
  const g=$("gemCount");if(g)g.textContent=prog.gems;const r=$("ratingCount");if(r)r.textContent=(prog.rating||START_RATING)+" "+ratingTier(prog.rating||START_RATING);
  document.querySelectorAll(".char").forEach((e,i)=>{
   e.classList.toggle("locked",!isUnlocked(prog,i));
@@ -1198,7 +1277,7 @@ MAPS.forEach(m=>{
  const b=document.createElement("button");b.className="mapCard"+(m.id===selectedMap?" sel":"");b.dataset.map=m.id;
  const img=document.createElement("img");img.src=m.file;img.alt=m.name;b.append(img);
  const t=document.createElement("b");t.textContent=m.name;b.append(t);
- b.onclick=()=>{selectedMap=m.id;document.querySelectorAll(".mapCard").forEach(e=>e.classList.toggle("sel",e.dataset.map===selectedMap));setStatus("Map: "+m.name);};
+ b.onclick=()=>{selectedMap=m.id;document.querySelectorAll(".mapCard").forEach(e=>e.classList.toggle("sel",e.dataset.map===selectedMap));updateMenuHero();setStatus("Map: "+m.name);};
  $("mapGrid").append(b);
 });
 /* Matchmaking queue: arenaQueue, nearest DOOM RATING, auto room, random map */
