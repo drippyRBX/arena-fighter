@@ -11,3 +11,5 @@
 .chatBox{height:300px;overflow:auto;background:#0b1228;border-radius:14px;padding:12px;text-align:left}.chatBox div{margin:6px 0}.role{color:#ffd166;font-weight:900}
 @media(max-width:760px){#homeNav{right:12px;top:118px;width:176px;gap:8px}#homeNav button{font-size:16px;padding:12px}#homeNav .playBtn{font-size:28px}#profileCard{min-width:250px;transform:scale(.88);transform-origin:top left}#heroInfo{display:none}#buttons{grid-template-columns:repeat(3,56px)}#buttons button{width:56px;height:56px}#joy{width:104px;height:104px}.playGrid{grid-template-columns:1fr}.hudCard{min-width:132px}.hudCard b{font-size:21px}}
 @media(orientation:portrait){#homeTitle{top:96px;right:16px;font-size:30px}}
+
+.showcase{text-align:center}.showcase canvas{width:min(420px,88vw);height:auto;border-radius:18px;border:3px solid #344b82}.showcaseLabel{font-weight:1000;letter-spacing:2px;color:#ffd166;margin:8px 0 2px}

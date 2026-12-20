@@ -2,7 +2,7 @@
 "use strict";
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const FIGHTERS=[
-{id:"sungod",name:"Sun God",title:"Joyful Emperor",cost:0,quest:null,speed:7.2,weight:1.05,power:1.15,skin:"#f2b98a",hair:"#f7f3df",top:"#ffffff",pants:"#efe6cf",accent:"#8b3dff",hairStyle:"wild",hat:true,ult:"Giant Sky Fist",desc:"Rubber brawler. Huge fist ult."},
+{id:"sungod",name:"Sun God",title:"Joyful Emperor",cost:0,quest:null,speed:7.2,weight:1.05,power:1.15,skin:"#f2b98a",hair:"#f7f3df",top:"#ffffff",pants:"#efe6cf",accent:"#d99a1f",hairStyle:"wild",hat:true,ult:"Giant Sky Fist",desc:"Rubber brawler. Huge fist ult."},
 {id:"foxsage",name:"Fox Sage",title:"Nine-Tail Sage",cost:500,quest:null,speed:7.8,weight:.95,power:1.05,skin:"#f0b184",hair:"#ffd23f",top:"#ff7a1a",pants:"#26324d",accent:"#22c7ff",hairStyle:"spiky",headband:true,ult:"Fox Barrage",desc:"Fast chakra dashes."},
 {id:"swordsman",name:"Swordsman",title:"Three-Blade Hunter",cost:800,quest:null,speed:6.9,weight:1.08,power:1.2,skin:"#dfa06f",hair:"#2fbf71",top:"#173f35",pants:"#20242c",accent:"#c0f7ff",hairStyle:"short",sword:true,ult:"Ashura Slash",desc:"Heavy sword knockback."},
 {id:"flamecook",name:"Flame Cook",title:"Blue Flame Chef",cost:1200,quest:null,speed:7.5,weight:.98,power:1.12,skin:"#f4c49a",hair:"#ffe08a",top:"#182238",pants:"#101827",accent:"#35b6ff",hairStyle:"swoop",ult:"Ifrit Hell Kick",desc:"Aerial flame kicks."},
@@ -23,6 +23,11 @@ const SHOP=[
 {id:"victory-aura",kind:"victory",name:"Aura Crown",cost:400,desc:"Golden aura crown on win."},
 {id:"victory-backflip",kind:"victory",name:"Backflip Finish",cost:300,desc:"Backflip victory pose."}];
 const DIFF={easy:{react:.35,aggro:.35,dmg:.7,speed:.82,label:"Easy"},medium:{react:.6,aggro:.6,dmg:.95,speed:.95,label:"Medium"},hard:{react:.85,aggro:.85,dmg:1.1,speed:1.05,label:"Hard"},nightmare:{react:1,aggro:1,dmg:1.3,speed:1.15,label:"Nightmare"}};
+/* Style 1 tall anime, cleaned up: ~7.5 heads, simple shapes, little detail noise. */
+const MODEL={height:224,headR:15,hipY:-104,neckY:-168,headY:-188,shoulder:30,upperArm:42,foreArm:40,thigh:52,shin:52};
+const SHOWCASE=[{state:"idle",label:"IDLE",dur:1.4},{state:"run",label:"RUN",dur:1.4},{state:"attack",label:"ATTACK",dur:1.1},{state:"ability",label:"POWER",dur:1.1},{state:"ult",label:"ULTIMATE",dur:1.3},{state:"victory",label:"VICTORY",dur:1.4}];
+function showcaseAt(t){const total=SHOWCASE.reduce((a,x)=>a+x.dur,0);let x=((t%total)+total)%total;for(const step of SHOWCASE){if(x<step.dur)return{...step,phase:x/step.dur};x-=step.dur;}return{...SHOWCASE[0],phase:0};}
+function poseBlend(prev,target,alpha){if(!prev)return{...target};const a=clamp(alpha,0,1),out={};for(const k of Object.keys(target)){let d=target[k]-prev[k];if(k!=="bob"&&k!=="lean")d=Math.atan2(Math.sin(d),Math.cos(d));out[k]=(prev[k]||0)+d*a;}return out;}
 function defaultSave(){return{gems:300,level:1,xp:0,rating:1200,wins:0,losses:0,kills:0,damage:0,ults:0,unlocked:["sungod"],owned:["spawn-portal","victory-dance"],spawnAnim:"spawn-portal",victoryAnim:"victory-dance",fighter:"sungod",map:"sky",title:"Rookie",race:"Human",role:"player",pfp:"",banner:"",avatarCreated:false};}
 function normalizeSave(s){const d=defaultSave();s=Object.assign(d,s||{});for(const k of["gems","level","xp","rating","wins","losses","kills","damage","ults"])s[k]=Number.isFinite(+s[k])?+s[k]:d[k];if(!Array.isArray(s.unlocked)||!s.unlocked.length)s.unlocked=["sungod"];if(!Array.isArray(s.owned))s.owned=d.owned;return s;}
 function fighterById(id){return FIGHTERS.find(f=>f.id===id)||FIGHTERS[0];}
@@ -63,5 +68,5 @@ function botInput(bot,foe,diffKey,t){const d=DIFF[diffKey]||DIFF.medium;const dx
  return inp;}
 function sanitizeName(s){return String(s||"").trim().toLowerCase().replace(/[^a-z0-9_]/g,"").slice(0,18);}
 function canModerate(actor,target){if(!actor||!target)return false;if(target.role==="owner")return false;if(actor.role==="owner")return actor.uid!==target.uid;if(actor.role==="admin")return target.role==="player";return false;}
-return{FIGHTERS,MAPS,SHOP,DIFF,WORLD,clamp,defaultSave,normalizeSave,fighterById,questDone,canUse,unlockFighter,buyShop,ratingDelta,ratingTier,xpNeed,gainXp,makeFighter,knockback,applyHit,stepFighter,isBlast,loseStock,botInput,sanitizeName,canModerate};
+return{FIGHTERS,MAPS,SHOP,DIFF,MODEL,SHOWCASE,showcaseAt,poseBlend,WORLD,clamp,defaultSave,normalizeSave,fighterById,questDone,canUse,unlockFighter,buyShop,ratingDelta,ratingTier,xpNeed,gainXp,makeFighter,knockback,applyHit,stepFighter,isBlast,loseStock,botInput,sanitizeName,canModerate};
 });

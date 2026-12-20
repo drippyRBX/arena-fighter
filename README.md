@@ -1,6 +1,6 @@
 # AREAS OF DOOM — Smash Fighter (from scratch)
 
-Static site: `index.html`, `style.css`, `logic.js`, `game.js`. No build step, no image assets — fighters are **rigged vector models** (canvas bones: torso/head/arms/legs/hair/cloth) with procedural animation. Model showcase is in FIGHTERS section + loading screen lineup.
+Static site: `index.html`, `style.css`, `logic.js`, `game.js`. No build step, no image assets — fighters are **rigged vector models** (canvas bones: torso/head/arms/legs/hair/cloth) with procedural animation. Model style = Rizz pick **Style 1 tall anime, cleaned up / less generative**: ~7.5-head proportions (`MODEL` in logic.js), broad shoulders, long legs, few large clean shapes, flat colors, one sash, minimal detail noise. Poses ease between states (`poseBlend`, no snapping). Animated showcase in FIGHTERS section cycles idle/run/attack/power/ultimate/victory for the selected fighter + all cards; loading screen lineup too.
 
 ## Included
 - Smash platform fighter: % damage, scaling knockback, blast zones, 3 stocks, 4 platforms, double jump/recovery, shield, dodge, combos, projectiles.
@@ -42,7 +42,7 @@ match /doomSmashChat/{id} {
 Tighten Owner claim after Rizz registers: only his uid should keep `role:"owner"`.
 
 ## Test
-`node test/game.test.mjs` — 13 tests pass (unlocks/quests/shop/rating/knockback/shield/double-jump/blast/bot/moderation/XP).
+`node test/game.test.mjs` — 16 tests pass (unlocks/quests/shop/rating/knockback/shield/double-jump/blast/bot/moderation/XP + tall model proportions/showcase cycle/pose blending).
 
 ## Honest limits
 - Not phone/two-device verified in VM (no headless browser). Online sync is polling-based, playable lobby-style, not frame-perfect rollback.
